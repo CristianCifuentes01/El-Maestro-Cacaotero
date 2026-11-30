@@ -1,0 +1,212 @@
+"""Simulación de secado al sol por jornadas, lluvia y días calendario."""
+from decimal import Decimal, ROUND_CEILING
+from typing import List
+from .costos import calcular_costos_metodo
+from .tipos import (
+    ConfiguracionPatio,
+    EscenarioClimatico,
+    ResultadoBalance,
+    ResultadoMetodo,
+    TarifasVigentes,
+)
+
+CERO = Decimal("0")
+UNO = Decimal("1")
+HORAS_POR_JORNADA_SOLAR = Decimal("8")
+
+
+def _techo_entero(valor: Decimal) -> int:
+    if valor <= CERO:
+        return 0
+    return int(valor.to_integral_value(rounding=ROUND_CEILING))
+
+
+def simular_secado_sol(
+    balance: ResultadoBalance,
+    patio: ConfiguracionPatio,
+    clima: EscenarioClimatico,
+    tarifas: TarifasVigentes,
+) -> ResultadoMetodo:
+    """
+    Simula el secado al sol acumulando remoción jornada a jornada hasta alcanzar W.
+    Distingue jornadas equivalentes, días calendario y horas de atención.
+    """
+    advertencias: List[str] = []
+
+    if not balance.requiere_secado or balance.agua_por_retirar_kg <= CERO:
+        costos = calcular_costos_metodo(
+            energia_electrica_kwh=CERO,
+            requiere_potencia_electrica=False,
+            consumo_combustible=CERO,
+            usa_combustible=False,
+            horas_atencion_trabajo=CERO,
+            otros_costos_cop=CERO,
+            tarifas=tarifas,
+        )
+        return ResultadoMetodo(
+            metodo="sol",
+            disponible=True,
+            motivo_indisponibilidad="",
+            tandas=0,
+            tasa_efectiva=CERO,
+            unidad_tasa="kg de agua/jornada",
+            duracion_horas_activas=CERO,
+            jornadas_equivalentes=CERO,
+            dias_calendario=0,
+            horas_atencion_trabajo=CERO,
+            energia_electrica_kwh=CERO,
+            consumo_combustible=CERO,
+            costos=costos,
+        )
+
+    # Validar rango calibrado de carga
+    if balance.masa_inicial_kg < patio.carga_min_kg:
+        costos_nd = calcular_costos_metodo(
+            energia_electrica_kwh=None,
+            requiere_potencia_electrica=True,
+            consumo_combustible=CERO,
+            usa_combustible=False,
+            horas_atencion_trabajo=CERO,
+            otros_costos_cop=CERO,
+            tarifas=tarifas,
+        )
+        return ResultadoMetodo(
+            metodo="sol",
+            disponible=False,
+            motivo_indisponibilidad=(
+                f"Carga ({balance.masa_inicial_kg} kg) inferior al mínimo calibrado del patio ({patio.carga_min_kg} kg)."
+            ),
+            tandas=0,
+            tasa_efectiva=CERO,
+            unidad_tasa="kg de agua/jornada",
+            duracion_horas_activas=CERO,
+            jornadas_equivalentes=CERO,
+            dias_calendario=0,
+            horas_atencion_trabajo=CERO,
+            energia_electrica_kwh=CERO,
+            consumo_combustible=CERO,
+            costos=costos_nd,
+            advertencias=["Estimación no disponible: carga fuera del rango calibrado."],
+        )
+
+    # Tasa efectiva según escenario climático
+    if clima.escenario == "lluvioso":
+        tasa_efectiva = patio.tasa_lluvioso_kg_jornada
+        advertencias.append("Escenario lluvioso aplicado: menor tasa de evaporación solar por jornada.")
+    else:
+        tasa_efectiva = patio.tasa_favorable_kg_jornada
+
+    if tasa_efectiva <= CERO:
+        costos_nd = calcular_costos_metodo(
+            energia_electrica_kwh=None,
+            requiere_potencia_electrica=True,
+            consumo_combustible=CERO,
+            usa_combustible=False,
+            horas_atencion_trabajo=CERO,
+            otros_costos_cop=CERO,
+            tarifas=tarifas,
+        )
+        return ResultadoMetodo(
+            metodo="sol",
+            disponible=False,
+            motivo_indisponibilidad="La tasa de secado solar configurada es cero o nula.",
+            tandas=0,
+            tasa_efectiva=CERO,
+            unidad_tasa="kg de agua/jornada",
+            duracion_horas_activas=CERO,
+            jornadas_equivalentes=CERO,
+            dias_calendario=0,
+            horas_atencion_trabajo=CERO,
+            energia_electrica_kwh=CERO,
+            consumo_combustible=CERO,
+            costos=costos_nd,
+            advertencias=["Tasa de evaporación solar igual a cero."],
+        )
+
+    # Dividir en tandas si supera la capacidad del patio
+    if patio.capacidad_max_kg <= CERO:
+        tandas = 1
+    else:
+        tandas = _techo_entero(balance.masa_inicial_kg / patio.capacidad_max_kg)
+    if tandas > 1:
+        advertencias.append(
+            f"La carga ({balance.masa_inicial_kg} kg) supera la capacidad del patio ({patio.capacidad_max_kg} kg); "
+            f"se divide en {tandas} tandas secuenciales."
+        )
+
+    agua_por_tanda = balance.agua_por_retirar_kg / Decimal(tandas)
+
+    # Si hay serie de jornadas explícitas con posibles días sin exposición
+    if clima.jornadas_disponibles:
+        agua_restante = balance.agua_por_retirar_kg
+        dias_calendario = 0
+        jornadas_iniciadas = 0
+        jornadas_eq = CERO
+        for estado_dia in clima.jornadas_disponibles:
+            if agua_restante <= CERO:
+                break
+            dias_calendario += 1
+            if estado_dia == "sin_exposicion":
+                continue
+            tasa_dia = (
+                patio.tasa_lluvioso_kg_jornada
+                if estado_dia == "lluvioso"
+                else patio.tasa_favorable_kg_jornada
+            )
+            if tasa_dia <= CERO:
+                continue
+            jornadas_iniciadas += 1
+            if agua_restante >= tasa_dia:
+                agua_restante -= tasa_dia
+                jornadas_eq += UNO
+            else:
+                fraccion_dia = agua_restante / tasa_dia
+                jornadas_eq += fraccion_dia
+                agua_restante = CERO
+        if agua_restante > CERO:
+            # Proyección con escenario declarado al agotar horizonte climático
+            advertencias.append(
+                "Horizonte climático agotado; se completó con proyección del escenario declarado."
+            )
+            jornadas_extra = agua_restante / tasa_efectiva
+            dias_extra = _techo_entero(jornadas_extra)
+            jornadas_eq += jornadas_extra
+            dias_calendario += dias_extra
+            jornadas_iniciadas += dias_extra
+    else:
+        jornadas_eq_por_tanda = agua_por_tanda / tasa_efectiva
+        dias_por_tanda = _techo_entero(jornadas_eq_por_tanda)
+        jornadas_eq = jornadas_eq_por_tanda * Decimal(tandas)
+        dias_calendario = dias_por_tanda * tandas
+        jornadas_iniciadas = dias_calendario
+
+    horas_activas = jornadas_eq * HORAS_POR_JORNADA_SOLAR
+    horas_preparacion_total = patio.horas_preparacion_por_tanda * Decimal(tandas)
+    horas_atencion = (Decimal(jornadas_iniciadas) * patio.horas_trabajo_por_jornada) + horas_preparacion_total
+
+    costos = calcular_costos_metodo(
+        energia_electrica_kwh=CERO,
+        requiere_potencia_electrica=False,
+        consumo_combustible=CERO,
+        usa_combustible=False,
+        horas_atencion_trabajo=horas_atencion,
+        otros_costos_cop=tarifas.otros_costos_sol_cop,
+        tarifas=tarifas,
+    )
+
+    return ResultadoMetodo(
+        metodo="sol",
+        disponible=True,
+        motivo_indisponibilidad="",
+        tandas=tandas,
+        tasa_efectiva=tasa_efectiva,
+        unidad_tasa="kg de agua/jornada",
+        duracion_horas_activas=horas_activas,
+        jornadas_equivalentes=jornadas_eq,
+        dias_calendario=dias_calendario,
+        horas_atencion_trabajo=horas_atencion,
+        energia_electrica_kwh=CERO,
+        consumo_combustible=CERO,
+        costos=costos,
+        advertencias=advertencias,
+    )

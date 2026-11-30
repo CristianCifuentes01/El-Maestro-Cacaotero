@@ -1,0 +1,269 @@
+{% extends "base.html" %}
+{% block title %}5 · Confirmación de Decisión Operativa — {{ fraccion.codigo_compuesto }}{% endblock %}
+{% block content %}
+<div class="flex flex-col w-full gap-space-lg">
+  <!-- Alerta 409 Conflict si otro operador ya confirmó concurrentemente (RF-08) -->
+  {% if conflicto_mensaje %}
+  <div class="p-space-lg rounded-xl bg-error-container text-on-error-container border-2 border-error shadow-md flex flex-col gap-space-sm" role="alert">
+    <div class="flex items-center gap-space-sm">
+      <span class="material-symbols-outlined text-[24px] text-error">sync_problem</span>
+      <span class="font-headline-md text-error font-bold">HTTP 409 Conflict — Conflicto de Concurrencia Detectado (RF-08)</span>
+    </div>
+    <p class="font-body-md">{{ conflicto_mensaje }}</p>
+    {% if decision_vigente %}
+    <div class="p-space-md rounded-lg bg-surface-container-lowest text-on-surface font-label-code text-body-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div>
+        <strong>Decisión Vigente Actual:</strong> {{ decision_vigente.get_alternativa_display }} (v{{ decision_vigente.version_decision }}) ·
+        Confirmada por <strong>{{ decision_vigente.confirmado_por.nombre_completo|default:"Operador" }}</strong> el {{ decision_vigente.confirmado_en|date:"d/m/Y H:i:s" }} COT.
+      </div>
+      <a href="{% url 'decisiones:rectificar' decision_vigente.id %}"
+         class="px-3 py-1.5 rounded bg-primary-container text-on-primary font-bold shrink-0">
+        Rectificar con motivo obligatorio →
+      </a>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- Encabezado Paso 5 -->
+  <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-space-md">
+    <div>
+      <div class="flex items-center gap-space-xs text-on-surface-variant font-label-caps text-label-caps uppercase mb-space-xs">
+        <span class="material-symbols-outlined text-[16px] text-primary">verified_user</span>
+        Pantalla 5 · Decisión Operativa (RF-08)
+      </div>
+      <h1 class="font-headline-lg text-headline-lg text-primary tracking-tight">Formalización y Confirmación de Decisión de Secado</h1>
+      <p class="font-body-md text-body-md text-on-surface-variant mt-1">
+        La selección en pantalla es provisional hasta confirmar. Al confirmar se conserva usuario, fecha UTC/Bogotá, alternativa, motivo y referencia inmutable a los dos resultados.
+      </p>
+    </div>
+
+    <!-- Conmutador rápido de método provisional -->
+    <div class="flex items-center gap-2 bg-surface-container-low p-1.5 rounded-lg border border-outline-variant/30">
+      <a href="{% url 'decisiones:confirmar' simulacion.id %}?metodo=sol"
+         class="px-3 py-1.5 rounded font-label-code text-label-code font-bold transition-all {% if resultado_provisional.metodo == 'sol' %}bg-secondary text-on-secondary shadow-sm{% else %}text-on-surface hover:bg-surface-container{% endif %}">
+        ☀ Elegir Sol (${{ simulacion.resultado_sol.costo_total_cop|floatformat:0 }} COP)
+      </a>
+      <a href="{% url 'decisiones:confirmar' simulacion.id %}?metodo=mecanico"
+         class="px-3 py-1.5 rounded font-label-code text-label-code font-bold transition-all {% if resultado_provisional.metodo == 'mecanico' %}bg-primary-container text-on-primary shadow-sm{% else %}text-on-surface hover:bg-surface-container{% endif %}">
+        ⚙ Elegir Mecánico ({% if simulacion.resultado_mecanico.costo_total_cop != None %}${{ simulacion.resultado_mecanico.costo_total_cop|floatformat:0 }} COP{% else %}Indet.{% endif %})
+      </a>
+    </div>
+  </div>
+
+  <!-- Grid Dos Paneles -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-stretch">
+    <!-- PANEL IZQUIERDO: Resumen de la Alternativa Provisional y Alternativa Descartada -->
+    <div class="lg:col-span-6 bg-surface-container-lowest rounded-xl p-space-lg shadow-md border border-outline-variant/25 flex flex-col justify-between gap-space-md">
+      <div class="flex flex-col gap-space-md">
+        <div class="flex flex-wrap items-center justify-between gap-space-xs">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-label-caps text-label-caps uppercase font-bold">
+            <span class="w-2 h-2 rounded-full bg-on-tertiary-container animate-ping"></span>
+            Selección Provisional (Pendiente de Confirmar)
+          </span>
+          <span class="font-label-code text-label-code text-on-surface-variant bg-surface-container-low px-2 py-0.5 rounded">
+            Simulación #{{ simulacion.id }}
+          </span>
+        </div>
+
+        <div>
+          <h2 class="font-headline-md text-headline-md text-primary font-bold">
+            {{ resultado_provisional.get_metodo_display }}
+          </h2>
+          <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+            {% if resultado_provisional.metodo == 'sol' %}
+              {{ simulacion.equipo_patio.nombre }} · Escenario {{ simulacion.clima.get_escenario_display }}
+            {% else %}
+              {{ simulacion.equipo_secador.nombre }} · Operación continua controlada
+            {% endif %}
+          </p>
+        </div>
+
+        <!-- Matriz de Telemetría del Lote -->
+        <div class="grid grid-cols-3 gap-space-sm bg-surface-container-low p-space-md rounded-lg">
+          <div class="flex flex-col">
+            <span class="font-label-caps text-[10px] text-on-surface-variant uppercase">Masa Evaluada</span>
+            <span class="font-metric-value text-body-md text-primary font-bold tabular-nums">{{ fraccion.masa_evaluada_kg }} kg</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-label-caps text-[10px] text-on-surface-variant uppercase">Agua por Retirar</span>
+            <span class="font-metric-value text-body-md text-secondary font-bold tabular-nums">{{ simulacion.agua_por_retirar_kg|floatformat:2 }} kg</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-label-caps text-[10px] text-on-surface-variant uppercase">Humedad Meta</span>
+            <span class="font-metric-value text-body-md text-primary font-bold tabular-nums">{{ simulacion.parametros.humedad_objetivo_pct }}% BH</span>
+          </div>
+        </div>
+
+        <!-- Tarjetas de Duración y Costo de la Alternativa Elegida -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
+          <div class="bg-surface-container p-space-md rounded-lg flex flex-col justify-between">
+            <span class="font-label-caps text-[10px] text-on-surface-variant uppercase">Duración Estimada</span>
+            <div class="mt-1">
+              {% if resultado_provisional.metodo == 'sol' %}
+                <div class="font-metric-display text-primary tracking-tight tabular-nums">{{ resultado_provisional.jornadas_equivalentes|floatformat:2 }}</div>
+                <div class="font-label-code text-label-code text-on-surface-variant">Jornadas equivalentes ({{ resultado_provisional.dias_calendario }} días cal.)</div>
+              {% else %}
+                <div class="font-metric-display text-primary tracking-tight tabular-nums">{{ resultado_provisional.duracion_horas_activas|floatformat:2 }}</div>
+                <div class="font-label-code text-label-code text-on-surface-variant">Horas de operación continua</div>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="bg-surface-container p-space-md rounded-lg flex flex-col justify-between">
+            <span class="font-label-caps text-[10px] text-on-surface-variant uppercase">Costo Directo Estimado</span>
+            <div class="mt-1">
+              {% if resultado_provisional.costo_total_cop != None %}
+                <div class="font-metric-display text-secondary tracking-tight tabular-nums">${{ resultado_provisional.costo_total_cop|floatformat:0 }}</div>
+                <div class="font-label-code text-label-code text-on-surface-variant">COP Totales (MOD + Energía)</div>
+              {% else %}
+                <div class="font-metric-value text-error font-bold">Indeterminado</div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <!-- Referencia al segundo resultado (Alternativa Descartada) -->
+        {% if resultado_descartado %}
+        <div class="bg-surface-container-high/60 p-space-md rounded-lg flex items-start gap-space-sm">
+          <span class="material-symbols-outlined text-outline text-[20px] shrink-0 mt-0.5">compare_arrows</span>
+          <div class="flex flex-col text-on-surface-variant">
+            <span class="font-label-caps text-label-caps text-on-surface uppercase font-bold">
+              Referencia a Alternativa Comparada ({{ resultado_descartado.get_metodo_display }})
+            </span>
+            <p class="font-body-sm text-body-sm mt-0.5">
+              Duración:
+              {% if resultado_descartado.metodo == 'sol' %}
+                {{ resultado_descartado.jornadas_equivalentes|floatformat:2 }} jornadas ({{ resultado_descartado.dias_calendario }} días)
+              {% else %}
+                {{ resultado_descartado.duracion_horas_activas|floatformat:2 }} horas continuas
+              {% endif %}
+              · Costo directo:
+              {% if resultado_descartado.costo_total_cop != None %}
+                <strong>${{ resultado_descartado.costo_total_cop|floatformat:0 }} COP</strong>
+              {% else %}
+                <strong>Indeterminado</strong>
+              {% endif %}.
+              Ambos resultados quedan vinculados permanentemente a la decisión.
+            </p>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- PANEL DERECHO: Formulario Oficial de Confirmación con Idempotencia y Control de Concurrencia -->
+    <div class="lg:col-span-6 bg-surface-container-lowest rounded-xl p-space-lg shadow-md border border-outline-variant/25 flex flex-col justify-between">
+      <form method="post" action="{% url 'decisiones:confirmar' simulacion.id %}?metodo={{ resultado_provisional.metodo }}" data-prevent-double-submit="true" class="flex flex-col justify-between h-full gap-space-md">
+        {% csrf_token %}
+        {{ form.resultado_id }}
+        {{ form.clave_idempotencia }}
+        {{ form.version_esperada }}
+
+        <div class="flex flex-col gap-space-md">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5 text-primary font-title-sm text-body-lg font-bold">
+              <span class="material-symbols-outlined text-secondary">fact_check</span>
+              <span>Registro y Trazabilidad de Decisión</span>
+            </div>
+            <span class="font-label-code text-[11px] bg-surface-container text-on-surface-variant px-2 py-0.5 rounded">
+              Versión esperada: v{{ fraccion.version_concurrencia }}
+            </span>
+          </div>
+
+          {% if form.non_field_errors %}
+          <div class="p-space-md rounded-lg bg-error-container text-on-error-container font-body-sm text-body-sm">
+            {% for err in form.non_field_errors %}{{ err }}{% endfor %}
+          </div>
+          {% endif %}
+
+          {% if decision_vigente %}
+          <div class="p-space-sm rounded-lg bg-tertiary-fixed text-on-tertiary-fixed font-body-sm text-[12px]">
+            <strong>Nota:</strong> Esta fracción ya tiene una decisión vigente ({{ decision_vigente.get_alternativa_display }} · v{{ decision_vigente.version_decision }}).
+            Al confirmar aquí se registrará una <strong>rectificación</strong> con motivo obligatorio y vínculo a la anterior.
+          </div>
+          {% endif %}
+
+          <div class="flex flex-col gap-1">
+            <div class="flex items-center justify-between">
+              <label class="font-title-sm text-body-sm font-semibold text-primary" for="id_motivo">
+                Motivo u Observación del Operador
+              </label>
+              <span class="font-label-code text-[11px] text-on-surface-variant">
+                {% if decision_vigente %}(Obligatorio para rectificación){% else %}(Opcional en primera decisión){% endif %}
+              </span>
+            </div>
+            <textarea id="id_motivo" name="motivo" rows="3"
+                      placeholder="Justificación técnica o condición operativa..."
+                      class="w-full p-space-md rounded-lg bg-surface-container-low border border-outline-variant/40 text-on-surface font-body-sm text-body-sm focus:bg-surface-container-lowest focus:outline-none">{{ form.motivo.value|default:'' }}</textarea>
+            {% if form.motivo.errors %}
+              <span class="font-body-sm text-[12px] text-error font-semibold">{{ form.motivo.errors.0 }}</span>
+            {% endif %}
+          </div>
+
+          <!-- Etiquetas rápidas -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="font-label-caps text-[10px] text-on-surface-variant uppercase mr-1">Motivo rápido:</span>
+            <button type="button" onclick="agregarMotivo('Ventana solar favorable en Tumaco con menor costo operativo.')"
+                    class="px-2 py-0.5 bg-surface-container-low hover:bg-surface-container text-on-surface-variant font-label-code text-[11px] rounded">
+              + Ventana Solar Favorable
+            </button>
+            <button type="button" onclick="agregarMotivo('Alta humedad/lluvia en Tumaco; se prioriza secador mecánico por costo y rapidez.')"
+                    class="px-2 py-0.5 bg-surface-container-low hover:bg-surface-container text-on-surface-variant font-label-code text-[11px] rounded">
+              + Contingencia Lluvia
+            </button>
+            <button type="button" onclick="agregarMotivo('Urgencia de despacho en turno; se requiere menor tiempo activo.')"
+                    class="px-2 py-0.5 bg-surface-container-low hover:bg-surface-container text-on-surface-variant font-label-code text-[11px] rounded">
+              + Urgencia de Turno
+            </button>
+          </div>
+
+          <!-- Tabla de Metadatos Inmutables -->
+          <div class="flex flex-col bg-surface-container-low rounded-lg divide-y divide-outline-variant/30 text-body-sm mt-1">
+            <div class="p-2.5 px-3 flex items-center justify-between">
+              <span class="font-label-code text-label-code text-on-surface-variant">Usuario que confirma</span>
+              <span class="font-title-sm text-body-sm font-semibold text-primary">{{ user.nombre_completo }} ({{ user.get_rol_display }})</span>
+            </div>
+            <div class="p-2.5 px-3 flex items-center justify-between">
+              <span class="font-label-code text-label-code text-on-surface-variant">Planta y Lote</span>
+              <span class="font-label-code text-label-code font-bold text-primary">{{ planta_actual.nombre }} · {{ fraccion.codigo_compuesto }}</span>
+            </div>
+            <div class="p-2.5 px-3 flex items-center justify-between">
+              <span class="font-label-code text-label-code text-on-surface-variant">Versiones Congeladas</span>
+              <span class="font-label-code text-label-code text-secondary font-bold">
+                Motor v{{ simulacion.motor_version }} · Parámetros v{{ simulacion.parametros.version }} · Tarifa v{{ simulacion.tarifa.version }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Botones de Confirmación -->
+        <div class="pt-space-md border-t border-outline-variant/20 flex flex-col sm:flex-row items-center justify-between gap-space-sm">
+          <a href="{% url 'decisiones:comparar' simulacion.id %}"
+             class="w-full sm:w-auto inline-flex items-center justify-center gap-1 px-space-md py-2.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface font-title-sm text-body-sm">
+            <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+            <span>Volver a 4 · Comparación</span>
+          </a>
+
+          <button type="submit"
+                  class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-space-lg py-3 rounded-lg bg-primary-container text-on-primary hover:bg-primary font-title-sm text-body-md font-bold shadow-md transition-all">
+            <span class="material-symbols-outlined text-[20px]">check_circle</span>
+            <span>Confirmar decisión y guardar en Historial</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function agregarMotivo(texto) {
+    const area = document.getElementById("id_motivo");
+    if (!area) return;
+    area.value = area.value.trim() ? (area.value.trim() + " " + texto) : texto;
+    area.focus();
+  }
+</script>
+{% endblock %}

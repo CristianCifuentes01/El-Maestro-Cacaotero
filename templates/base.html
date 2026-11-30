@@ -1,0 +1,324 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}El Maestro Cacaotero — Simulador Web de Secado de Cacao{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "tertiary-fixed": "#ffdcc3",
+            "on-primary-container": "#bd928f",
+            "outline": "#827472",
+            "secondary": "#1b6d24",
+            "error-container": "#ffdad6",
+            "surface-tint": "#795553",
+            "on-error": "#ffffff",
+            "on-secondary-container": "#217128",
+            "surface-container-highest": "#d9e3f6",
+            "surface-container-high": "#dee9fc",
+            "error": "#ba1a1a",
+            "on-surface-variant": "#504443",
+            "surface-bright": "#f8f9ff",
+            "on-error-container": "#93000a",
+            "on-tertiary-fixed": "#2f1500",
+            "inverse-on-surface": "#eaf1ff",
+            "on-background": "#121c2a",
+            "tertiary": "#331700",
+            "on-surface": "#121c2a",
+            "on-tertiary-fixed-variant": "#6e3900",
+            "surface": "#f8f9ff",
+            "on-tertiary-container": "#e88219",
+            "secondary-container": "#a0f399",
+            "surface-container-low": "#eff4ff",
+            "on-secondary": "#ffffff",
+            "secondary-fixed": "#a3f69c",
+            "background": "#f8f9ff",
+            "surface-container-lowest": "#ffffff",
+            "surface-dim": "#d0dbed",
+            "primary": "#321716",
+            "primary-fixed-dim": "#eabcb8",
+            "on-tertiary": "#ffffff",
+            "secondary-fixed-dim": "#88d982",
+            "on-primary-fixed-variant": "#5f3e3c",
+            "on-secondary-fixed": "#002204",
+            "surface-variant": "#d9e3f6",
+            "primary-fixed": "#ffdad7",
+            "tertiary-container": "#522900",
+            "tertiary-fixed-dim": "#ffb77d",
+            "on-secondary-fixed-variant": "#005312",
+            "inverse-primary": "#eabcb8",
+            "outline-variant": "#d4c3c1",
+            "primary-container": "#4a2c2a",
+            "surface-container": "#e6eeff",
+            "on-primary-fixed": "#2e1413",
+            "on-primary": "#ffffff",
+            "inverse-surface": "#27313f"
+          },
+          borderRadius: {
+            DEFAULT: "0.125rem",
+            lg: "0.25rem",
+            xl: "0.5rem",
+            full: "0.75rem"
+          },
+          spacing: {
+            "gutter": "1.5rem",
+            "space-md": "1rem",
+            "space-xs": "0.25rem",
+            "space-xl": "2.5rem",
+            "space-sm": "0.5rem",
+            "space-lg": "1.5rem",
+            "margin": "2rem",
+            "margin-mobile": "1rem",
+            "gutter-mobile": "1rem"
+          },
+          fontFamily: {
+            "label-caps": ["Inter", "sans-serif"],
+            "metric-display-mobile": ["JetBrains Mono", "monospace"],
+            "headline-xl": ["Plus Jakarta Sans", "sans-serif"],
+            "headline-lg": ["Plus Jakarta Sans", "sans-serif"],
+            "headline-lg-mobile": ["Plus Jakarta Sans", "sans-serif"],
+            "headline-xl-mobile": ["Plus Jakarta Sans", "sans-serif"],
+            "metric-display": ["JetBrains Mono", "monospace"],
+            "label-code": ["JetBrains Mono", "monospace"],
+            "title-sm": ["Plus Jakarta Sans", "sans-serif"],
+            "headline-md": ["Plus Jakarta Sans", "sans-serif"],
+            "metric-value": ["JetBrains Mono", "monospace"],
+            "body-lg": ["Inter", "sans-serif"],
+            "body-md": ["Inter", "sans-serif"],
+            "body-sm": ["Inter", "sans-serif"]
+          },
+          fontSize: {
+            "label-caps": ["0.6875rem", { lineHeight: "1rem", letterSpacing: "0.06em", fontWeight: "700" }],
+            "metric-display-mobile": ["1.5rem", { lineHeight: "1.75rem", fontWeight: "700" }],
+            "headline-xl": ["2.0rem", { lineHeight: "2.5rem", letterSpacing: "-0.02em", fontWeight: "700" }],
+            "headline-lg": ["1.625rem", { lineHeight: "2.15rem", letterSpacing: "-0.015em", fontWeight: "600" }],
+            "headline-md": ["1.25rem", { lineHeight: "1.75rem", fontWeight: "600" }],
+            "metric-display": ["1.875rem", { lineHeight: "2.25rem", letterSpacing: "-0.03em", fontWeight: "700" }],
+            "label-code": ["0.75rem", { lineHeight: "1rem", fontWeight: "500" }],
+            "title-sm": ["0.95rem", { lineHeight: "1.4rem", fontWeight: "600" }],
+            "metric-value": ["1.125rem", { lineHeight: "1.5rem", fontWeight: "600" }],
+            "body-lg": ["1.0625rem", { lineHeight: "1.65rem", fontWeight: "400" }],
+            "body-md": ["0.9375rem", { lineHeight: "1.5rem", fontWeight: "400" }],
+            "body-sm": ["0.8125rem", { lineHeight: "1.25rem", fontWeight: "400" }]
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="{% static 'css/agroindustrial.css' %}">
+</head>
+<body class="bg-surface font-body-md text-on-surface antialiased min-h-screen flex flex-col">
+
+  <!-- Encabezado Global Persistente -->
+  <header class="sticky top-0 z-50 bg-surface-container-lowest shadow-[0_1px_8px_rgba(74,44,42,0.08)] border-b border-outline-variant/25">
+    <div class="max-w-7xl mx-auto px-3 sm:px-gutter">
+      <!-- Fila Superior: Marca, Planta, Selector Rápido de Perfil y Usuario -->
+      <div class="min-h-16 py-2 flex flex-wrap items-center justify-between gap-2">
+        <a href="{% url 'recepcion:crear_fraccion' %}" class="flex items-center gap-space-sm group">
+          <div class="w-9 h-9 rounded-lg bg-primary-container text-on-primary flex items-center justify-center font-headline-md font-bold shadow-sm">
+            MC
+          </div>
+          <div class="flex flex-col">
+            <span class="font-headline-md text-primary font-bold tracking-tight leading-none group-hover:text-primary-container">El Maestro Cacaotero</span>
+            <span class="font-label-code text-[11px] text-on-surface-variant tracking-wide mt-0.5">
+              Simulador Operativo de Secado · {% if planta_actual %}{{ planta_actual.nombre }}{% else %}Chocolate Tumaco{% endif %}
+            </span>
+          </div>
+        </a>
+
+        {% if user.is_authenticated %}
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Indicador de Planta Activa -->
+          {% if planta_actual %}
+          <div class="hidden lg:flex items-center gap-1.5 bg-surface-container px-2.5 py-1 rounded">
+            <span class="w-2 h-2 rounded-full bg-secondary"></span>
+            <span class="font-label-code text-label-code text-on-surface font-semibold">{{ planta_actual.nombre }} ({{ planta_actual.codigo }})</span>
+          </div>
+          {% endif %}
+
+          <!-- Selector rápido de Rol/Planta (para pruebas RF-01 y roles) -->
+          {% if usuarios_demo %}
+          <form method="post" action="{% url 'acceso:cambiar_perfil' %}" class="flex items-center gap-1">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <label for="selector-perfil-rapido" class="sr-only">Cambiar perfil de prueba</label>
+            <select id="selector-perfil-rapido" name="usuario_id" onchange="this.form.submit()"
+                    class="px-2 py-1 rounded bg-surface-container-low border border-outline-variant/40 font-label-code text-[11px] text-primary font-semibold focus:outline-none">
+              {% for u in usuarios_demo %}
+                <option value="{{ u.id }}" {% if u.id == user.id %}selected{% endif %}>
+                  [{{ u.get_rol_display }}] {{ u.nombre_completo }} · {{ u.planta.codigo }}
+                </option>
+              {% endfor %}
+            </select>
+          </form>
+          {% endif %}
+
+          <!-- Enlaces Rápidos: Historial, Configuración y Auditoría -->
+          <a href="{% url 'decisiones:historial' %}"
+             class="inline-flex items-center gap-1 px-2.5 py-1 rounded {% if paso_activo == 6 %}bg-primary-container text-on-primary{% else %}bg-surface-container-low text-on-surface hover:bg-surface-container{% endif %} font-label-caps text-[11px] uppercase transition-colors">
+            <span class="material-symbols-outlined text-[15px]">history</span>
+            <span>6 · Historial</span>
+          </a>
+
+          <a href="{% url 'configuracion:panel' %}"
+             class="inline-flex items-center gap-1 px-2.5 py-1 rounded {% if paso_activo == 'configuracion' %}bg-primary-container text-on-primary{% else %}bg-surface-container-low text-on-surface hover:bg-surface-container{% endif %} font-label-caps text-[11px] uppercase transition-colors">
+            <span class="material-symbols-outlined text-[15px]">tune</span>
+            <span>Parámetros &amp; Clima</span>
+          </a>
+
+          <a href="{% url 'acceso:auditoria' %}"
+             class="inline-flex items-center gap-1 px-2.5 py-1 rounded {% if paso_activo == 'auditoria' %}bg-primary-container text-on-primary{% else %}bg-surface-container-low text-on-surface hover:bg-surface-container{% endif %} font-label-caps text-[11px] uppercase transition-colors"
+             title="Bitácora de Auditoría Inmutable (RF-10)">
+            <span class="material-symbols-outlined text-[15px]">policy</span>
+            <span class="hidden sm:inline">Auditoría</span>
+          </a>
+
+          <a href="{% url 'acceso:logout' %}"
+             class="inline-flex items-center gap-1 px-2 py-1 rounded text-on-surface-variant hover:text-error font-label-code text-[11px]"
+             title="Cerrar sesión">
+            <span class="material-symbols-outlined text-[16px]">logout</span>
+          </a>
+        </div>
+        {% endif %}
+      </div>
+
+      {% if user.is_authenticated %}
+      <!-- Fila Inferior: Stepper del Recorrido del Operador (Pantallas 1 a 6) -->
+      <div class="min-h-11 py-1.5 flex items-center justify-between border-t border-outline-variant/20 gap-3 flex-wrap">
+        <nav aria-label="Recorrido del operador" class="flex items-center gap-1 sm:gap-1.5 flex-wrap">
+          <!-- Paso 1: Recepción -->
+          <a href="{% url 'recepcion:crear_fraccion' %}"
+             class="flex items-center gap-1.5 px-2.5 py-1 rounded text-body-sm transition-all {% if paso_activo == 1 %}bg-primary-container text-on-primary font-semibold shadow-sm{% elif paso_activo > 1 %}text-secondary font-semibold hover:bg-surface-container{% else %}text-on-surface-variant hover:bg-surface-container{% endif %}">
+            <span class="w-5 h-5 rounded-full flex items-center justify-center font-label-code text-[11px] font-bold {% if paso_activo == 1 %}bg-surface-container-lowest text-primary{% elif paso_activo > 1 %}bg-secondary text-on-secondary{% else %}bg-surface-container-highest text-on-surface{% endif %}">
+              {% if paso_activo > 1 %}✓{% else %}1{% endif %}
+            </span>
+            <span>Recepción</span>
+          </a>
+
+          <span class="h-0.5 w-4 bg-outline-variant/40"></span>
+
+          <!-- Paso 2: Preparación -->
+          {% if fraccion %}
+          <a href="{% url 'recepcion:preparacion' fraccion.id %}"
+             class="flex items-center gap-1.5 px-2.5 py-1 rounded text-body-sm transition-all {% if paso_activo == 2 %}bg-primary-container text-on-primary font-semibold shadow-sm{% elif paso_activo > 2 %}text-secondary font-semibold hover:bg-surface-container{% else %}text-on-surface-variant hover:bg-surface-container{% endif %}">
+            <span class="w-5 h-5 rounded-full flex items-center justify-center font-label-code text-[11px] font-bold {% if paso_activo == 2 %}bg-surface-container-lowest text-primary{% elif paso_activo > 2 %}bg-secondary text-on-secondary{% else %}bg-surface-container-highest text-on-surface{% endif %}">
+              {% if paso_activo > 2 %}✓{% else %}2{% endif %}
+            </span>
+            <span>Preparación</span>
+          </a>
+          {% else %}
+          <span class="flex items-center gap-1.5 px-2.5 py-1 rounded text-body-sm text-on-surface-variant/60">
+            <span class="w-5 h-5 rounded-full flex items-center justify-center font-label-code text-[11px] bg-surface-container-highest text-on-surface-variant font-bold">2</span>
+            <span>Preparación</span>
+          </span>
+          {% endif %}
+
+          <span class="h-0.5 w-4 bg-outline-variant/40"></span>
+
+          <!-- Paso 3: Simulación -->
+          {% if fraccion and fraccion.requiere_secado %}
+          <a href="{% url 'decisiones:simular' fraccion.id %}"
+             class="flex items-center gap-1.5 px-2.5 py-1 rounded text-body-sm transition-all {% if paso_activo == 3 %}bg-primary-container text-on-primary font-semibold shadow-sm{% elif paso_activo > 3 %}text-secondary font-semibold hover:bg-surface-container{% else %}text-on-surface-variant hover:bg-surface-container{% endif %}">
+            <span class="w-5 h-5 rounded-full flex items-center justify-center font-label-code text-[11px] font-bold {% if paso_activo == 3 %}bg-surface-container-lowest text-primary{% elif paso_activo > 3 %}bg-secondary text-on-secondary{% else %}bg-surface-container-highest text-on-surface{% endif %}">
+              {% if paso_activo > 3 %}✓{% else %}3{% endif %}
+            </span>
+            <span>Simulación</span>
+          </a>
+          {% else %}
+          <span class="flex items-center gap-1.5 px-2.5 py-1 rounded text-body-sm text-on-surface-variant/60">
+            <span class="w-5 h-5 rounded-full flex items-center justify-center font-label-code text-[11px] bg-surface-container-highest text-on-surface-variant font-bold">3</span>
+            <span>Simulación</span>
+          </span>
+          {% endif %}
+
+          <span class="h-0.5 w-4 bg-outline-variant/40"></span>
+
+          <!-- Paso 4: Comparación -->
+          {% if simulacion %}
+          <a href="{% url 'decisiones:comparar' simulacion.id %}"
+             class="flex items-center gap-1.5 px-2.5 py-1 rounded text-body-sm transition-all {% if paso_activo == 4 %}bg-primary-container text-on-primary font-semibold shadow-sm{% elif paso_activo > 4 %}text-secondary font-semibold hover:bg-surface-container{% else %}text-on-surface-variant hover:bg-surface-container{% endif %}">
+            <span class="w-5 h-5 rounded-full flex items-center justify-center font-label-code text-[11px] font-bold {% if paso_activo == 4 %}bg-surface-container-lowest text-primary{% elif paso_activo > 4 %}bg-secondary text-on-secondary{% else %}bg-surface-container-highest text-on-surface{% endif %}">
+              {% if paso_activo > 4 %}✓{% else %}4{% endif %}
+            </span>
+            <span>Comparación</span>
+          </a>
+          {% else %}
+          <span class="flex items-center gap-1.5 px-2.5 py-1 rounded text-body-sm text-on-surface-variant/60">
+            <span class="w-5 h-5 rounded-full flex items-center justify-center font-label-code text-[11px] bg-surface-container-highest text-on-surface-variant font-bold">4</span>
+            <span>Comparación</span>
+          </span>
+          {% endif %}
+
+          <span class="h-0.5 w-4 bg-outline-variant/40"></span>
+
+          <!-- Paso 5: Decisión -->
+          {% if simulacion %}
+          <a href="{% url 'decisiones:confirmar' simulacion.id %}"
+             class="flex items-center gap-1.5 px-2.5 py-1 rounded text-body-sm transition-all {% if paso_activo == 5 %}bg-primary-container text-on-primary font-semibold shadow-sm{% else %}text-on-surface-variant hover:bg-surface-container{% endif %}">
+            <span class="w-5 h-5 rounded-full flex items-center justify-center font-label-code text-[11px] font-bold {% if paso_activo == 5 %}bg-surface-container-lowest text-primary{% else %}bg-surface-container-highest text-on-surface{% endif %}">5</span>
+            <span>Decisión</span>
+          </a>
+          {% else %}
+          <span class="flex items-center gap-1.5 px-2.5 py-1 rounded text-body-sm text-on-surface-variant/60">
+            <span class="w-5 h-5 rounded-full flex items-center justify-center font-label-code text-[11px] bg-surface-container-highest text-on-surface-variant font-bold">5</span>
+            <span>Decisión</span>
+          </span>
+          {% endif %}
+        </nav>
+
+        <!-- Telemetría vigente en barra -->
+        <div class="hidden xl:flex items-center gap-3 font-label-code text-label-code text-on-surface-variant shrink-0">
+          {% if parametros_barra %}
+            <span>Umbral U: <strong class="text-primary">{{ parametros_barra.umbral_recepcion_pct }}%</strong> · Meta Hf: <strong class="text-secondary">{{ parametros_barra.humedad_objetivo_pct }}%</strong></span>
+          {% endif %}
+          {% if clima_barra %}
+            <span class="inline-flex items-center gap-1">
+              <span class="material-symbols-outlined text-[15px] text-secondary">thermostat</span>
+              {{ clima_barra.temperatura_media_c|default:"28.4" }}°C · {{ clima_barra.humedad_relativa_pct|default:"82" }}% HR ({{ clima_barra.get_escenario_display }})
+            </span>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </header>
+
+  <!-- Contenido Principal -->
+  <main class="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-gutter py-space-lg">
+    {% include "parciales/alertas.html" %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Pie de Página -->
+  <footer class="w-full bg-surface-container-lowest border-t border-outline-variant/20 mt-auto">
+    <div class="max-w-7xl mx-auto px-3 sm:px-gutter py-space-md flex flex-col md:flex-row items-center justify-between gap-space-sm font-label-code text-label-code text-on-surface-variant">
+      <div class="flex flex-wrap items-center gap-space-sm">
+        <span>Chocolate Tumaco S.A.S.</span>
+        <span>·</span>
+        <span>Simulador Web de Secado de Cacao</span>
+        <span>·</span>
+        <span>Zona Horaria: America/Bogota (UTC en BD)</span>
+      </div>
+      <div class="flex items-center gap-space-md">
+        <span>Motor Python Puro v1.0.0 (Precisión Decimal)</span>
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-secondary-container text-on-secondary-container font-semibold">
+          Activo
+        </span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="{% static 'js/app.js' %}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

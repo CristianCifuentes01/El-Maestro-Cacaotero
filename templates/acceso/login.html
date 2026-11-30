@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Acceso Operativo — El Maestro Cacaotero{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto py-space-lg">
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-stretch">
+    <!-- Formulario de Login -->
+    <div class="lg:col-span-6 bg-surface-container-lowest rounded-xl p-space-lg sm:p-space-xl shadow-md border border-outline-variant/25 flex flex-col justify-between">
+      <div>
+        <div class="flex items-center gap-2 mb-space-sm">
+          <span class="px-2 py-0.5 rounded bg-primary-container text-on-primary font-label-caps text-[10px] uppercase">Control de Acceso RF-01</span>
+          <span class="font-label-code text-label-code text-on-surface-variant">Ámbito por Planta</span>
+        </div>
+        <h1 class="font-headline-lg text-headline-lg text-primary font-bold">Iniciar Sesión en Planta</h1>
+        <p class="font-body-sm text-body-sm text-on-surface-variant mt-1 mb-space-lg">
+          Ingrese sus credenciales operativas o seleccione uno de los perfiles preconfigurados de demostración.
+        </p>
+
+        {% if error_msg %}
+        <div class="p-space-sm rounded-lg bg-error-container text-on-error-container font-body-sm text-body-sm mb-space-md">
+          {{ error_msg }}
+        </div>
+        {% endif %}
+
+        <form method="post" class="flex flex-col gap-space-md">
+          {% csrf_token %}
+          <div class="flex flex-col gap-1">
+            <label for="id_username" class="font-title-sm text-body-sm text-primary font-semibold">Usuario</label>
+            <input id="id_username" name="username" type="text" required
+                   placeholder="ej. operador_tumaco"
+                   class="w-full px-3 py-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant/50 font-label-code text-body-sm text-primary">
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="id_password" class="font-title-sm text-body-sm text-primary font-semibold">Contraseña</label>
+            <input id="id_password" name="password" type="password" required
+                   placeholder="••••••••"
+                   class="w-full px-3 py-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant/50 font-label-code text-body-sm text-primary">
+          </div>
+          <button type="submit"
+                  class="mt-2 w-full py-3 rounded-lg bg-primary-container text-on-primary hover:bg-primary font-title-sm text-body-md font-bold shadow-md transition-all">
+            Ingresar al Simulador
+          </button>
+        </form>
+      </div>
+
+      <div class="mt-space-lg pt-space-sm border-t border-outline-variant/20 font-label-code text-[11px] text-on-surface-variant">
+        Contraseña de prueba para todos los usuarios demo: <strong class="text-primary">cacao2026</strong>
+      </div>
+    </div>
+
+    <!-- Acceso Rápido por Rol y Planta -->
+    <div class="lg:col-span-6 bg-surface-container-lowest rounded-xl p-space-lg sm:p-space-xl shadow-md border border-outline-variant/25 flex flex-col justify-between">
+      <div>
+        <span class="font-label-caps text-label-caps uppercase text-secondary font-bold">Acceso Directo para Evaluación</span>
+        <h2 class="font-headline-md text-headline-md text-primary font-bold mt-1">Perfiles y Plantas Configurados</h2>
+        <p class="font-body-sm text-body-sm text-on-surface-variant mt-1 mb-space-md">
+          Haga clic en un perfil para ingresar inmediatamente y verificar permisos por rol y aislamiento entre plantas (RF-01):
+        </p>
+
+        <div class="flex flex-col gap-space-sm">
+          {% for u in usuarios_disponibles %}
+          <form method="post" action="{% url 'acceso:cambiar_perfil' %}">
+            {% csrf_token %}
+            <input type="hidden" name="usuario_id" value="{{ u.id }}">
+            <button type="submit"
+                    class="w-full text-left p-space-md rounded-lg bg-surface-container-low hover:bg-surface-container border border-outline-variant/30 transition-all flex items-center justify-between gap-2">
+              <div>
+                <div class="font-title-sm text-body-sm font-bold text-primary">{{ u.nombre_completo }} ({{ u.username }})</div>
+                <div class="font-label-code text-[11px] text-on-surface-variant">
+                  {{ u.get_rol_display }} · <strong>{{ u.planta.nombre|default:"Sin planta" }}</strong>
+                </div>
+              </div>
+              <span class="px-2 py-0.5 rounded bg-primary-container text-on-primary font-label-code text-[11px] font-bold shrink-0">
+                Entrar →
+              </span>
+            </button>
+          </form>
+          {% empty %}
+          <div class="p-space-md rounded-lg bg-surface-container text-body-sm text-on-surface-variant">
+            Ejecute <code>python manage.py seed_tumaco</code> para crear los perfiles y lotes iniciales.
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

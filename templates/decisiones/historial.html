@@ -1,0 +1,353 @@
+{% extends "base.html" %}
+{% block title %}6 · Historial y Trazabilidad de Lotes — El Maestro Cacaotero{% endblock %}
+{% block content %}
+<div class="flex flex-col w-full gap-space-lg">
+  <!-- Encabezado Pantalla 6 -->
+  <section class="w-full flex flex-col md:flex-row items-start md:items-center justify-between gap-space-md">
+    <div class="flex flex-col min-w-0">
+      <div class="flex items-center gap-space-sm mb-space-xs">
+        <span class="px-space-sm py-0.5 rounded bg-primary text-on-primary font-label-caps text-label-caps uppercase tracking-wider">Pantalla 6 · Historial (RF-04, RF-09)</span>
+        <span class="font-label-code text-label-code text-on-surface-variant">{{ planta_actual.nombre }}</span>
+        <span class="inline-flex items-center gap-1 font-label-code text-label-code text-secondary font-semibold">
+          <span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
+          Trazabilidad Inmutable
+        </span>
+      </div>
+      <h1 class="font-headline-lg text-headline-lg text-primary tracking-tight">Historial de Planta, Decisiones y Rectificaciones</h1>
+      <p class="font-body-sm text-body-sm text-on-surface-variant">
+        Consulte decisiones vigentes y sustituidas con sus valores originales congelados, incluso después de actualizar tarifas o parámetros.
+      </p>
+    </div>
+
+    <div class="flex items-center gap-space-sm self-stretch md:self-auto shrink-0">
+      <a href="{% url 'acceso:auditoria' %}"
+         class="flex-1 md:flex-initial inline-flex items-center justify-center gap-space-xs px-space-md py-2.5 rounded-lg bg-surface-container-high text-on-surface hover:bg-surface-container-highest transition-colors font-title-sm text-body-sm shadow-sm">
+        <span class="material-symbols-outlined text-[18px]">policy</span>
+        <span>Eventos Auditoría (RF-10)</span>
+      </a>
+      <a href="{% url 'recepcion:crear_fraccion' %}"
+         class="flex-1 md:flex-initial inline-flex items-center justify-center gap-space-xs px-space-md py-2.5 rounded-lg bg-primary text-on-primary hover:bg-primary-container transition-all font-title-sm text-body-sm shadow-md">
+        <span class="material-symbols-outlined text-[18px]">add_circle</span>
+        <span>Iniciar Nuevo Lote</span>
+      </a>
+    </div>
+  </section>
+
+  <!-- Consola de Filtros Técnicos (Código, Intervalo de Fechas, Método y Estado) -->
+  <section class="w-full bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/25 p-space-md">
+    <form method="get" action="{% url 'decisiones:historial' %}" class="flex flex-col gap-space-md">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-md items-end">
+        <!-- Búsqueda por código -->
+        <div class="lg:col-span-3 flex flex-col gap-1">
+          <label for="id_codigo" class="font-label-caps text-label-caps uppercase text-on-surface-variant">Código de Lote</label>
+          <div class="relative flex items-center h-10 rounded-lg bg-surface-container-low border border-outline-variant/40">
+            <span class="material-symbols-outlined text-[18px] text-on-surface-variant ml-2.5 shrink-0">search</span>
+            <input id="id_codigo" name="codigo" type="text"
+                   value="{{ filtro_form.codigo.value|default:'' }}"
+                   placeholder="ej. LOT-TUM-2026"
+                   class="w-full bg-transparent px-2 py-1.5 font-label-code text-label-code text-on-surface focus:outline-none">
+          </div>
+        </div>
+
+        <!-- Intervalo de fechas -->
+        <div class="lg:col-span-4 grid grid-cols-2 gap-space-sm">
+          <div class="flex flex-col gap-1">
+            <label for="id_fecha_desde" class="font-label-caps text-label-caps uppercase text-on-surface-variant">Desde</label>
+            <input id="id_fecha_desde" name="fecha_desde" type="date"
+                   value="{{ filtro_form.fecha_desde.value|default:'' }}"
+                   class="h-10 rounded-lg bg-surface-container-low border border-outline-variant/40 px-2.5 font-label-code text-label-code text-on-surface">
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="id_fecha_hasta" class="font-label-caps text-label-caps uppercase text-on-surface-variant">Hasta</label>
+            <input id="id_fecha_hasta" name="fecha_hasta" type="date"
+                   value="{{ filtro_form.fecha_hasta.value|default:'' }}"
+                   class="h-10 rounded-lg bg-surface-container-low border border-outline-variant/40 px-2.5 font-label-code text-label-code text-on-surface">
+          </div>
+        </div>
+
+        <!-- Método -->
+        <div class="lg:col-span-2 flex flex-col gap-1">
+          <label for="id_metodo" class="font-label-caps text-label-caps uppercase text-on-surface-variant">Método</label>
+          <select id="id_metodo" name="metodo"
+                  class="h-10 rounded-lg bg-surface-container-low border border-outline-variant/40 px-2.5 font-label-code text-label-code text-on-surface">
+            <option value="" {% if not metodo_filtro %}selected{% endif %}>Todos</option>
+            <option value="sol" {% if metodo_filtro == 'sol' %}selected{% endif %}>Secado al Sol</option>
+            <option value="mecanico" {% if metodo_filtro == 'mecanico' %}selected{% endif %}>Secado Mecánico</option>
+            <option value="sin_secado" {% if metodo_filtro == 'sin_secado' %}selected{% endif %}>Sin secado adicional</option>
+          </select>
+        </div>
+
+        <!-- Estado (Vigentes vs Rectificadas vs Todas) -->
+        <div class="lg:col-span-3 flex items-center gap-2">
+          <div class="flex-1 flex flex-col gap-1">
+            <label for="id_estado" class="font-label-caps text-label-caps uppercase text-on-surface-variant">Estado</label>
+            <select id="id_estado" name="estado"
+                    class="h-10 rounded-lg bg-surface-container-low border border-outline-variant/40 px-2.5 font-label-code text-label-code text-on-surface">
+              <option value="vigentes" {% if estado_filtro == 'vigentes' %}selected{% endif %}>Solo Vigentes</option>
+              <option value="rectificadas" {% if estado_filtro == 'rectificadas' %}selected{% endif %}>Rectificadas</option>
+              <option value="todas" {% if estado_filtro == 'todas' %}selected{% endif %}>Todas (incl. sustituidas)</option>
+            </select>
+          </div>
+          <button type="submit"
+                  class="h-10 px-4 rounded-lg bg-primary-container text-on-primary hover:bg-primary font-label-caps text-label-caps uppercase tracking-wider shadow-sm">
+            Filtrar
+          </button>
+          <a href="{% url 'decisiones:historial' %}"
+             class="h-10 px-2.5 inline-flex items-center justify-center rounded-lg bg-surface-container text-on-surface-variant hover:text-primary"
+             title="Limpiar filtros">
+            <span class="material-symbols-outlined text-[18px]">restart_alt</span>
+          </a>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <!-- Espacio Dual: Tabla de Decisiones (Col 7) + Ficha de Detalle Inmutable y Rectificaciones (Col 5) -->
+  <div class="w-full grid grid-cols-1 xl:grid-cols-12 gap-space-lg items-start">
+    <!-- Columna Izquierda: Tabla -->
+    <div class="xl:col-span-7 flex flex-col gap-space-md">
+      <div class="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/25 overflow-hidden">
+        <div class="px-space-md py-space-sm bg-surface-container-low flex items-center justify-between border-b border-outline-variant/25">
+          <div class="flex items-center gap-space-sm">
+            <span class="font-title-sm text-body-sm font-semibold text-primary">Decisiones Registradas en {{ planta_actual.nombre }}</span>
+            <span class="px-2 py-0.5 rounded bg-surface-container-highest text-on-surface font-label-code text-[11px]">{{ decisiones|length }} registro{{ decisiones|length|pluralize }}</span>
+          </div>
+          <span class="font-label-code text-[11px] text-on-surface-variant">Valores originales congelados (RF-04)</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-surface-container-low text-on-surface-variant font-label-caps text-[10px] uppercase border-b border-outline-variant/30">
+                <th class="py-3 px-4">Lote / Estado</th>
+                <th class="py-3 px-4">Masa &amp; Humedad</th>
+                <th class="py-3 px-4">Método Confirmado</th>
+                <th class="py-3 px-4 text-right">Costo Original</th>
+                <th class="py-3 px-4 text-center">Ficha</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-surface-container">
+              {% for d in decisiones %}
+              <tr class="{% if decision_seleccionada and decision_seleccionada.id == d.id %}bg-surface-container-high/70{% elif d.es_rectificacion %}bg-tertiary-fixed/15 hover:bg-surface-container-low{% else %}hover:bg-surface-container-low{% endif %} transition-colors">
+                <td class="py-3.5 px-4">
+                  <div class="flex items-center gap-1.5 mb-0.5 flex-wrap">
+                    <span class="w-2 h-2 rounded-full {% if d.vigente %}bg-secondary{% else %}bg-outline{% endif %} shrink-0"></span>
+                    <span class="font-label-code text-label-code font-bold text-primary">{{ d.fraccion.codigo_compuesto }}</span>
+                    {% if d.vigente %}
+                      <span class="px-1.5 py-0.5 rounded bg-secondary-container text-on-secondary-container font-label-caps text-[9px] uppercase font-bold">Vigente v{{ d.version_decision }}</span>
+                    {% else %}
+                      <span class="px-1.5 py-0.5 rounded bg-surface-container-highest text-on-surface-variant font-label-caps text-[9px] uppercase font-bold">Sustituida v{{ d.version_decision }}</span>
+                    {% endif %}
+                    {% if d.es_rectificacion %}
+                      <span class="px-1.5 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed font-label-caps text-[9px] uppercase font-bold">Rectificada</span>
+                    {% endif %}
+                  </div>
+                  <div class="font-label-code text-[11px] text-on-surface-variant">
+                    {{ d.confirmado_en|date:"d/m/Y H:i" }} COT
+                  </div>
+                </td>
+
+                <td class="py-3.5 px-4">
+                  <div class="font-metric-value text-body-sm font-semibold text-on-surface tabular-nums">{{ d.fraccion.masa_evaluada_kg }} kg</div>
+                  <div class="font-label-code text-[11px] text-on-surface-variant tabular-nums">
+                    {% if d.fraccion.requiere_secado %}
+                      <span class="text-error font-semibold">{{ d.fraccion.humedad_inicial_pct }}%</span> →
+                      <span class="text-secondary font-bold">{{ d.simulacion.parametros.humedad_objetivo_pct|default:d.fraccion.parametros_evaluacion.humedad_objetivo_pct }}%</span>
+                    {% else %}
+                      <span class="text-secondary font-bold">{{ d.fraccion.humedad_inicial_pct }}% (Conforme)</span>
+                    {% endif %}
+                  </div>
+                </td>
+
+                <td class="py-3.5 px-4">
+                  <div class="font-body-sm text-body-sm font-semibold text-on-surface">
+                    {{ d.get_alternativa_display }}
+                  </div>
+                  {% if d.simulacion %}
+                  <span class="font-label-code text-[11px] text-on-surface-variant">
+                    Clima {{ d.simulacion.clima.get_escenario_display }} · Tarifa v{{ d.simulacion.tarifa.version }}
+                  </span>
+                  {% else %}
+                  <span class="font-label-code text-[11px] text-on-surface-variant">Acopio directo sin secado</span>
+                  {% endif %}
+                </td>
+
+                <td class="py-3.5 px-4 text-right tabular-nums">
+                  {% if d.alternativa == 'sin_secado' %}
+                    <div class="font-metric-value text-body-sm font-bold text-secondary">$0 <span class="text-[10px] font-normal">COP</span></div>
+                  {% elif d.resultado_elegido and d.resultado_elegido.costo_total_cop != None %}
+                    <div class="font-metric-value text-body-sm font-bold text-primary">${{ d.resultado_elegido.costo_total_cop|floatformat:0 }} <span class="text-[10px] font-normal">COP</span></div>
+                  {% else %}
+                    <div class="font-label-code text-error">Indet.</div>
+                  {% endif %}
+                </td>
+
+                <td class="py-3.5 px-4 text-center">
+                  <a href="{% url 'decisiones:historial' %}?detalle={{ d.id }}&codigo={{ filtro_form.codigo.value|default:'' }}&metodo={{ metodo_filtro }}&estado={{ estado_filtro }}"
+                     class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded {% if decision_seleccionada and decision_seleccionada.id == d.id %}bg-primary text-on-primary{% else %}bg-surface-container text-on-surface hover:bg-surface-container-high{% endif %} font-label-caps text-[10px] uppercase tracking-wider">
+                    <span>Detalle</span>
+                  </a>
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="5" class="py-8 text-center text-on-surface-variant font-body-sm">
+                  No se encontraron decisiones con los filtros seleccionados.
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="p-space-md bg-surface-container flex flex-wrap items-center justify-between gap-2 font-label-code text-label-code text-on-surface-variant">
+          <div class="flex items-center gap-space-md tabular-nums">
+            <span>Masa Evaluada Listada: <strong class="text-primary">{{ total_masa_kg|floatformat:1 }} kg</strong></span>
+            <span>·</span>
+            <span>Costo Directo Acumulado: <strong class="text-primary">${{ total_costo_cop|floatformat:0 }} COP</strong></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Columna Derecha: Ficha de Detalle Inmutable y Cadena de Rectificaciones (RF-04, RF-09) -->
+    <div class="xl:col-span-5 flex flex-col gap-space-md">
+      {% if decision_seleccionada %}
+      <div class="bg-surface-container-lowest rounded-xl shadow-md border border-outline-variant/25 p-space-lg flex flex-col gap-space-md">
+        <div class="flex items-center justify-between">
+          <span class="px-2 py-0.5 rounded bg-primary text-on-primary font-label-code text-[11px] font-bold">
+            FICHA DE TRAZABILIDAD #{{ decision_seleccionada.id }}
+          </span>
+          {% if decision_seleccionada.vigente %}
+            <span class="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-code text-[11px] font-bold">
+              Decisión Vigente (v{{ decision_seleccionada.version_decision }})
+            </span>
+          {% else %}
+            <span class="px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container font-label-code text-[11px] font-bold">
+              Decisión Sustituida (v{{ decision_seleccionada.version_decision }})
+            </span>
+          {% endif %}
+        </div>
+
+        <div>
+          <h2 class="font-headline-md text-headline-md text-primary font-bold">
+            {{ decision_seleccionada.fraccion.codigo_compuesto }} · {{ decision_seleccionada.get_alternativa_display }}
+          </h2>
+          <p class="font-label-code text-[11px] text-on-surface-variant mt-0.5">
+            Confirmada por <strong>{{ decision_seleccionada.confirmado_por.nombre_completo|default:"Operador" }}</strong>
+            el {{ decision_seleccionada.confirmado_en|date:"d/m/Y H:i:s" }} COT
+          </p>
+        </div>
+
+        <!-- Parámetros y Tarifas Originales Congelados (RF-04) -->
+        {% if decision_seleccionada.simulacion %}
+        {% with sim=decision_seleccionada.simulacion %}
+        <div class="bg-surface-container-low rounded-lg p-space-md flex flex-col gap-space-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-title-sm text-body-sm font-bold text-primary">Valores Originales Congelados (RF-04)</span>
+            <span class="font-label-code text-[10px] text-secondary font-bold">Motor v{{ sim.motor_version }}</span>
+          </div>
+          <div class="grid grid-cols-2 gap-space-sm font-label-code text-body-sm tabular-nums">
+            <div class="bg-surface-container-lowest p-2 rounded">
+              <span class="text-[10px] text-on-surface-variant uppercase block">Tarifa Eléctrica Original (v{{ sim.tarifa.version }})</span>
+              <strong class="text-primary">${{ sim.tarifa.tarifa_electrica_cop_kwh|floatformat:0 }} COP/kWh</strong>
+            </div>
+            <div class="bg-surface-container-lowest p-2 rounded">
+              <span class="text-[10px] text-on-surface-variant uppercase block">Mano de Obra Original (v{{ sim.tarifa.version }})</span>
+              <strong class="text-primary">${{ sim.tarifa.costo_laboral_cop_h|floatformat:0 }} COP/h</strong>
+            </div>
+            <div class="bg-surface-container-lowest p-2 rounded">
+              <span class="text-[10px] text-on-surface-variant uppercase block">Umbral U / Meta Hf (v{{ sim.parametros.version }})</span>
+              <strong class="text-primary">U={{ sim.parametros.umbral_recepcion_pct }}% · Hf={{ sim.parametros.humedad_objetivo_pct }}%</strong>
+            </div>
+            <div class="bg-surface-container-lowest p-2 rounded">
+              <span class="text-[10px] text-on-surface-variant uppercase block">Agua por retirar (W)</span>
+              <strong class="text-secondary">{{ sim.agua_por_retirar_kg|floatformat:4 }} kg H₂O</strong>
+            </div>
+          </div>
+
+          <!-- Comparación de los dos resultados conservados en la simulación -->
+          <div class="grid grid-cols-2 gap-space-sm pt-1">
+            {% for r in sim.resultados.all %}
+            <div class="p-2 rounded border {% if decision_seleccionada.resultado_elegido_id == r.id %}bg-secondary-container/25 border-secondary{% else %}bg-surface-container-lowest border-outline-variant/30{% endif %} font-label-code text-[11px] tabular-nums">
+              <div class="font-bold text-primary flex items-center justify-between">
+                <span>{{ r.get_metodo_display }}</span>
+                {% if decision_seleccionada.resultado_elegido_id == r.id %}
+                  <span class="text-secondary">✓ Elegido</span>
+                {% endif %}
+              </div>
+              <div>Costo: <strong>{% if r.costo_total_cop != None %}${{ r.costo_total_cop|floatformat:0 }} COP{% else %}Indet.{% endif %}</strong></div>
+              <div>
+                {% if r.metodo == 'sol' %}
+                  {{ r.jornadas_equivalentes|floatformat:3 }} jorn. ({{ r.dias_calendario }} días)
+                {% else %}
+                  {{ r.duracion_horas_activas|floatformat:3 }} h · {{ r.energia_electrica_kwh|floatformat:2 }} kWh
+                {% endif %}
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endwith %}
+        {% endif %}
+
+        <!-- Motivo Registrado -->
+        <div class="bg-surface-container-low p-space-sm rounded-lg">
+          <span class="font-label-caps text-[10px] uppercase text-on-surface-variant block">Motivo u Observación Registrada</span>
+          <p class="font-body-sm text-body-sm text-on-surface italic mt-0.5">
+            "{{ decision_seleccionada.motivo|default:'Sin motivo adicional registrado.' }}"
+          </p>
+        </div>
+
+        <!-- Verificación de Reproducibilidad del Motor (Sección 6: Trazabilidad) -->
+        {% if verificacion_trazabilidad %}
+        <div class="p-space-sm rounded-lg bg-secondary-container/30 border border-secondary/30 font-label-code text-[11px] flex items-center justify-between">
+          <span>
+            <strong class="text-secondary">✓ Trazabilidad Reproducible:</strong>
+            Recálculo exacto con snapshot y motor v{{ verificacion_trazabilidad.motor_version_original }}
+          </span>
+          <span class="font-bold text-primary tabular-nums">W = {{ verificacion_trazabilidad.agua_recalculada_kg|floatformat:4 }} kg</span>
+        </div>
+        {% endif %}
+
+        <!-- Cadena de Rectificaciones y Decisión Sustituida (RF-09) -->
+        <div class="flex flex-col gap-space-xs">
+          <span class="font-label-caps text-label-caps uppercase text-on-surface-variant font-bold">
+            Cadena de Decisiones y Rectificaciones de la Fracción (RF-09)
+          </span>
+          <div class="flex flex-col gap-2">
+            {% for dec_hist in cadena_rectificaciones %}
+            <div class="p-space-sm rounded-lg border {% if dec_hist.vigente %}bg-surface-container-low border-secondary{% else %}bg-surface-container-lowest border-outline-variant/40{% endif %} font-body-sm text-[12px]">
+              <div class="flex items-center justify-between font-label-code">
+                <strong class="text-primary">v{{ dec_hist.version_decision }} · {{ dec_hist.get_alternativa_display }}</strong>
+                <span class="{% if dec_hist.vigente %}text-secondary font-bold{% else %}text-on-surface-variant{% endif %}">
+                  {% if dec_hist.vigente %}VIGENTE{% else %}SUSTITUIDA{% endif %}
+                </span>
+              </div>
+              <div class="font-label-code text-[11px] text-on-surface-variant">
+                Autor: {{ dec_hist.confirmado_por.nombre_completo|default:"Operador" }} · {{ dec_hist.confirmado_en|date:"d/m/Y H:i" }} COT
+              </div>
+              {% if dec_hist.motivo %}
+              <div class="text-on-surface-variant italic mt-0.5">"{{ dec_hist.motivo }}"</div>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- Acción para Rectificar la Decisión Vigente -->
+        {% if decision_seleccionada.vigente and decision_seleccionada.simulacion %}
+        <div class="pt-space-xs border-t border-outline-variant/20 flex items-center justify-between">
+          <a href="{% url 'decisiones:rectificar' decision_seleccionada.id %}"
+             class="w-full inline-flex items-center justify-center gap-1.5 px-space-md py-2.5 rounded-lg bg-primary-container text-on-primary hover:bg-primary font-title-sm text-body-sm font-bold shadow-sm transition-all">
+            <span class="material-symbols-outlined text-[18px]">edit_note</span>
+            <span>Rectificar Decisión (Exige Motivo Obligatorio · RF-09)</span>
+          </a>
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

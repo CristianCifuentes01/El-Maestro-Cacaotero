@@ -1,0 +1,324 @@
+{% extends "base.html" %}
+{% block title %}3 · Configuración de Simulación — {{ fraccion.codigo_compuesto }}{% endblock %}
+{% block content %}
+<div class="flex flex-col w-full">
+  <!-- Encabezado & Chip de Lote Activo -->
+  <div class="flex flex-col md:flex-row md:items-end justify-between gap-space-md mb-space-lg">
+    <div>
+      <div class="flex items-center gap-space-xs text-on-surface-variant font-label-caps text-label-caps uppercase tracking-wider mb-1">
+        <span class="material-symbols-outlined text-[15px] text-primary">tune</span>
+        Pantalla 3 · Simulación (RF-05, RF-06)
+      </div>
+      <h1 class="font-headline-xl text-headline-xl text-primary font-bold tracking-tight">
+        Configuración de Equipos, Clima y Tarifa Vigente
+      </h1>
+      <p class="font-body-md text-body-md text-on-surface-variant mt-1">
+        Seleccione la configuración de patio solar, secador mecánico y escenario climático para ejecutar ambas alternativas con la misma revisión del lote y la misma humedad objetivo.
+      </p>
+    </div>
+
+    <div class="bg-surface-container-lowest p-space-sm pl-space-md rounded-xl shadow-sm border border-outline-variant/25 flex items-center gap-space-md shrink-0">
+      <div class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary">
+        <span class="material-symbols-outlined">inventory_2</span>
+      </div>
+      <div>
+        <div class="flex items-center gap-space-xs">
+          <span class="font-label-caps text-[10px] uppercase text-on-surface-variant">Fracción en Carga</span>
+          <span class="bg-secondary-container text-on-secondary-container font-label-code text-[10px] px-1.5 py-0.2 rounded font-bold">Rev {{ fraccion.revision }}</span>
+        </div>
+        <div class="font-metric-value text-metric-value text-primary font-bold tracking-tight">
+          {{ fraccion.codigo_compuesto }}
+        </div>
+        <div class="font-label-code text-label-code text-on-surface-variant tabular-nums">
+          {{ fraccion.masa_evaluada_kg }} kg ({{ fraccion.humedad_inicial_pct }}%) → <strong class="text-primary">{{ parametros.humedad_objetivo_pct }}% meta</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <form method="post" action="{% url 'decisiones:simular' fraccion.id %}" data-prevent-double-submit="true" class="flex flex-col gap-space-lg">
+    {% csrf_token %}
+
+    {% if form.errors %}
+    <div class="p-space-md rounded-xl bg-error-container text-on-error-container border border-error/40 font-body-sm text-body-sm">
+      <strong class="block font-bold mb-1">No se pudo ejecutar la simulación. Verifique los siguientes campos:</strong>
+      <ul class="list-disc list-inside">
+        {% for field in form %}
+          {% for error in field.errors %}
+            <li><strong>{{ field.label }}:</strong> {{ error }}</li>
+          {% endfor %}
+        {% endfor %}
+        {% for error in form.non_field_errors %}
+          <li>{{ error }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <!-- Bento Grid: Configuración de Patio (Alternativa 01) y Secador Mecánico (Alternativa 02) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg">
+      <!-- Alternativa 01: Patio Solar -->
+      <div class="lg:col-span-6 bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-outline-variant/25 flex flex-col justify-between gap-space-md">
+        <div>
+          <div class="flex items-start justify-between mb-space-md">
+            <div class="flex items-center gap-space-md">
+              <div class="w-12 h-12 rounded-xl bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[24px]">solar_power</span>
+              </div>
+              <div>
+                <span class="font-label-caps text-label-caps uppercase text-on-surface-variant block">Alternativa 01 · Natural</span>
+                <h3 class="font-headline-md text-headline-md text-primary font-bold">Patio de Secado al Sol</h3>
+                <span class="font-body-sm text-body-sm text-on-surface-variant">Marquesina solar pasiva natural</span>
+              </div>
+            </div>
+            <span class="px-space-sm py-1 rounded-full font-label-code text-[11px] bg-secondary-container text-on-secondary-container font-bold shrink-0">
+              0 kWh Eléctricos
+            </span>
+          </div>
+
+          <div class="flex flex-col gap-1 mb-space-md">
+            <label for="id_patio_id" class="font-title-sm text-body-sm text-primary font-semibold">Seleccionar configuración de patio</label>
+            <select id="id_patio_id" name="patio_id"
+                    class="w-full px-3 py-2.5 rounded-lg bg-surface-container-low border border-outline-variant/50 font-label-code text-body-sm font-semibold text-primary">
+              {% for p in patios %}
+                <option value="{{ p.id }}"
+                        data-fav="{{ p.tasa_sol_favorable_kg_jornada }}"
+                        data-lluv="{{ p.tasa_sol_lluvioso_kg_jornada }}"
+                        data-cap="{{ p.capacidad_max_kg }}"
+                        data-mod="{{ p.horas_trabajo_por_jornada }}">
+                  {{ p.nombre }} ({{ p.codigo }} · v{{ p.version }} · Cap: {{ p.capacidad_max_kg }} kg)
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        {% with p=patios.first %}
+        {% if p %}
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-space-sm pt-space-sm border-t border-outline-variant/20 font-label-code">
+          <div class="bg-surface-container-low p-space-sm rounded-lg">
+            <span class="font-label-caps text-[10px] text-on-surface-variant block uppercase">Tasa Sol Favorable</span>
+            <span class="font-metric-value text-body-md text-primary font-bold tabular-nums">{{ p.tasa_sol_favorable_kg_jornada|floatformat:2 }} kg/jornada</span>
+          </div>
+          <div class="bg-surface-container-low p-space-sm rounded-lg">
+            <span class="font-label-caps text-[10px] text-on-surface-variant block uppercase">Tasa Sol Lluvioso</span>
+            <span class="font-metric-value text-body-md text-primary font-bold tabular-nums">{{ p.tasa_sol_lluvioso_kg_jornada|floatformat:2 }} kg/jornada</span>
+          </div>
+          <div class="bg-surface-container-low p-space-sm rounded-lg col-span-2 sm:col-span-1">
+            <span class="font-label-caps text-[10px] text-on-surface-variant block uppercase">Atención Laboral</span>
+            <span class="font-metric-value text-body-md text-secondary font-bold tabular-nums">{{ p.horas_trabajo_por_jornada }} h / jornada</span>
+          </div>
+        </div>
+        {% endif %}
+        {% endwith %}
+      </div>
+
+      <!-- Alternativa 02: Secador Mecánico -->
+      <div class="lg:col-span-6 bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-outline-variant/25 flex flex-col justify-between gap-space-md">
+        <div>
+          <div class="flex items-start justify-between mb-space-md">
+            <div class="flex items-center gap-space-md">
+              <div class="w-12 h-12 rounded-xl bg-primary-container text-on-primary flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[24px]">precision_manufacturing</span>
+              </div>
+              <div>
+                <span class="font-label-caps text-label-caps uppercase text-on-surface-variant block">Alternativa 02 · Forzado</span>
+                <h3 class="font-headline-md text-headline-md text-primary font-bold">Secador Mecánico</h3>
+                <span class="font-body-sm text-body-sm text-on-surface-variant">Aire caliente asistido con control térmico</span>
+              </div>
+            </div>
+            <span class="px-space-sm py-1 rounded-full font-label-code text-[11px] bg-surface-container text-primary font-bold shrink-0">
+              Operación Continua
+            </span>
+          </div>
+
+          <div class="flex flex-col gap-1 mb-space-md">
+            <label for="id_secador_id" class="font-title-sm text-body-sm text-primary font-semibold">Seleccionar configuración de secador</label>
+            <select id="id_secador_id" name="secador_id" onchange="actualizarResumenSecador()"
+                    class="w-full px-3 py-2.5 rounded-lg bg-surface-container-low border border-outline-variant/50 font-label-code text-body-sm font-semibold text-primary">
+              {% for s in secadores %}
+                <option value="{{ s.id }}"
+                        data-tasa="{{ s.tasa_mecanico_kg_h|floatformat:2 }} kg/h"
+                        data-pot="{% if s.potencia_kw != None %}{{ s.potencia_kw|floatformat:1 }} kW{% else %}Indeterminada{% endif %}"
+                        data-atencion="{{ s.horas_atencion_fijas }} h / tanda">
+                  {{ s.nombre }} ({{ s.codigo }} · v{{ s.version }} · Tasa: {{ s.tasa_mecanico_kg_h|floatformat:2 }} kg/h · Potencia: {% if s.potencia_kw != None %}{{ s.potencia_kw }} kW{% else %}Sin potencia (RF-07){% endif %})
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        {% with s=secadores.first %}
+        {% if s %}
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-space-sm pt-space-sm border-t border-outline-variant/20 font-label-code">
+          <div class="bg-surface-container-low p-space-sm rounded-lg">
+            <span class="font-label-caps text-[10px] text-on-surface-variant block uppercase">Tasa Efectiva</span>
+            <span id="secador-tasa-display" class="font-metric-value text-body-md text-primary font-bold tabular-nums">{{ s.tasa_mecanico_kg_h|floatformat:2 }} kg/h</span>
+          </div>
+          <div class="bg-surface-container-low p-space-sm rounded-lg">
+            <span class="font-label-caps text-[10px] text-on-surface-variant block uppercase">Potencia Media</span>
+            <span id="secador-pot-display" class="font-metric-value text-body-md text-primary font-bold tabular-nums">
+              {% if s.potencia_kw != None %}{{ s.potencia_kw|floatformat:1 }} kW{% else %}Indeterminada{% endif %}
+            </span>
+          </div>
+          <div class="bg-surface-container-low p-space-sm rounded-lg col-span-2 sm:col-span-1">
+            <span class="font-label-caps text-[10px] text-on-surface-variant block uppercase">Atención Total</span>
+            <span id="secador-atencion-display" class="font-metric-value text-body-md text-primary font-bold tabular-nums">{{ s.horas_atencion_fijas }} h / tanda</span>
+          </div>
+        </div>
+        {% endif %}
+        {% endwith %}
+      </div>
+    </div>
+
+    <!-- Tarjeta de Contexto Climático (IDEAM / Manual) y Tarifa Vigente -->
+    <div class="w-full bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-outline-variant/25">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm mb-space-md">
+        <div>
+          <div class="flex items-center gap-space-xs text-on-surface-variant font-label-caps text-label-caps uppercase tracking-wider mb-1">
+            <span class="material-symbols-outlined text-[16px] text-primary">partly_cloudy_day</span>
+            Condición Climática y Fuente Meteorológica (RF-05)
+          </div>
+          <h3 class="font-headline-md text-headline-md text-primary font-bold">Seleccione el Escenario del Clima en Tumaco</h3>
+        </div>
+        {% if clima_activo %}
+        <div class="bg-surface-container-low px-space-md py-1.5 rounded-lg border border-outline-variant/30 font-label-code text-[11px]">
+          <span class="text-on-surface-variant">Fuente activa:</span>
+          <strong class="text-primary">{{ clima_activo.estacion }}</strong>
+          <span class="text-secondary font-bold">({{ clima_activo.get_origen_display }})</span>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Tarjetas de Escenario Favorable vs Lluvioso (Cambio de preferencia económica Sección 4) -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-space-md mb-space-lg">
+        <label id="clima-sol-card" class="cursor-pointer block bg-surface-container-low p-space-lg rounded-xl border-2 border-secondary shadow-sm transition-all">
+          <div class="flex items-center gap-space-md">
+            <input type="radio" name="escenario_climatico" value="favorable"
+                   {% if form.escenario_climatico.value != 'lluvioso' %}checked{% endif %}
+                   onchange="actualizarTarjetasClima()"
+                   class="h-5 w-5 accent-secondary">
+            <div class="w-10 h-10 rounded-full bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[24px]">sunny</span>
+            </div>
+            <div class="flex-1">
+              <div class="flex items-center justify-between">
+                <span class="font-title-sm text-body-lg text-primary font-bold">Día Soleado (Escenario Favorable)</span>
+                <span class="px-2 py-0.5 rounded font-label-code text-[10px] bg-secondary-container text-on-secondary-container font-bold">2,50 kg agua/jornada</span>
+              </div>
+              <p class="font-body-sm text-body-sm text-on-surface-variant mt-1">
+                Radiación óptima &gt;4,5 kWh/m² · 29°C · En caso 100 kg: 1,946 jornadas eq. (2 jornadas iniciadas → $20.000 COP).
+              </p>
+            </div>
+          </div>
+        </label>
+
+        <label id="clima-lluvia-card" class="cursor-pointer block bg-surface-container-lowest p-space-lg rounded-xl border border-outline-variant/40 hover:bg-surface-container-low transition-all">
+          <div class="flex items-center gap-space-md">
+            <input type="radio" name="escenario_climatico" value="lluvioso"
+                   {% if form.escenario_climatico.value == 'lluvioso' %}checked{% endif %}
+                   onchange="actualizarTarjetasClima()"
+                   class="h-5 w-5 accent-secondary">
+            <div class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center text-outline shrink-0">
+              <span class="material-symbols-outlined text-[24px]">rainy</span>
+            </div>
+            <div class="flex-1">
+              <div class="flex items-center justify-between">
+                <span class="font-title-sm text-body-lg text-on-surface font-semibold">Día Nublado / Lluvioso</span>
+                <span class="px-2 py-0.5 rounded font-label-code text-[10px] bg-tertiary-fixed text-on-tertiary-fixed font-bold">1,25 kg agua/jornada</span>
+              </div>
+              <p class="font-body-sm text-body-sm text-on-surface-variant mt-1">
+                Alta humedad 92% HR · En caso 100 kg: 3,892 jornadas eq. (4 jornadas iniciadas → $40.000 COP · Cambia preferencia económica).
+              </p>
+            </div>
+          </div>
+        </label>
+      </div>
+
+      <!-- Origen climático y Fundamento -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-space-md mb-space-md pt-space-sm border-t border-outline-variant/20">
+        <div class="md:col-span-4 flex flex-col gap-1">
+          <label for="id_modo_clima" class="font-title-sm text-body-sm text-primary font-semibold">Procedencia del escenario</label>
+          <select id="id_modo_clima" name="modo_clima"
+                  class="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/40 font-label-code text-body-sm text-primary">
+            <option value="ESTACION">Portal DHIME IDEAM (Estación Tumaco)</option>
+            <option value="MANUAL">Escenario Manual Declarado por Operador</option>
+          </select>
+        </div>
+        <div class="md:col-span-8 flex flex-col gap-1">
+          <label for="id_fundamento_clima" class="font-title-sm text-body-sm text-primary font-semibold">Fundamento / Observación meteorológica</label>
+          <input id="id_fundamento_clima" name="fundamento_clima" type="text"
+                 value="Observación validada con estación representativa IDEAM Tumaco Aeropuerto [52055010]."
+                 class="w-full px-3 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant/40 font-body-sm text-body-sm text-primary">
+        </div>
+      </div>
+
+      <!-- Barra de Tarifas Vigentes Aplicadas -->
+      <div class="flex flex-wrap items-center justify-between gap-space-md p-space-md bg-surface-container-low rounded-lg font-body-sm text-on-surface-variant">
+        <div class="flex items-center gap-space-md flex-wrap">
+          <span class="font-label-caps text-label-caps uppercase font-bold text-primary">Tarifa Vigente Aplicada (v{{ tarifa.version|default:"1" }}):</span>
+          <span class="bg-surface-container-lowest px-space-sm py-1 rounded font-label-code text-label-code text-on-surface tabular-nums">
+            Energía Eléctrica: <strong class="text-primary">{% if tarifa and tarifa.tarifa_electrica_cop_kwh != None %}${{ tarifa.tarifa_electrica_cop_kwh|floatformat:0 }} COP/kWh{% else %}Indeterminada{% endif %}</strong>
+          </span>
+          <span class="bg-surface-container-lowest px-space-sm py-1 rounded font-label-code text-label-code text-on-surface tabular-nums">
+            Costo Laboral (MOD): <strong class="text-primary">{% if tarifa and tarifa.costo_laboral_cop_h != None %}${{ tarifa.costo_laboral_cop_h|floatformat:0 }} COP/h{% else %}Indeterminado{% endif %}</strong>
+          </span>
+          <span class="bg-surface-container-lowest px-space-sm py-1 rounded font-label-code text-label-code text-on-surface tabular-nums">
+            Agua por retirar (W): <strong class="text-secondary">{{ fraccion.agua_por_retirar_kg|floatformat:4 }} kg</strong>
+          </span>
+        </div>
+        <span class="font-label-code text-[11px] text-on-surface-variant">Fuente: {{ tarifa.fuente|default:"Factura CEDENAR" }}</span>
+      </div>
+    </div>
+
+    <!-- Barra Inferior de Acción -->
+    <div class="flex flex-col sm:flex-row items-center justify-between gap-space-md pt-space-xs pb-space-md">
+      <a href="{% url 'recepcion:preparacion' fraccion.id %}"
+         class="w-full sm:w-auto inline-flex items-center justify-center gap-space-xs px-space-md py-3 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-title-sm text-body-sm">
+        <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+        <span>Volver a 2 · Preparación</span>
+      </a>
+
+      <button type="submit" id="btn-run-simulation"
+              class="w-full sm:w-auto px-space-xl py-space-md rounded-xl bg-primary-container text-on-primary font-title-sm text-body-lg font-bold hover:bg-primary transition-all flex items-center justify-center gap-space-md shadow-md">
+        <span>Ejecutar Simulación Comparativa</span>
+        <span class="material-symbols-outlined text-[20px]">arrow_forward</span>
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function actualizarTarjetasClima() {
+    const radioSol = document.querySelector('input[name="escenario_climatico"][value="favorable"]');
+    const cardSol = document.getElementById("clima-sol-card");
+    const cardLluvia = document.getElementById("clima-lluvia-card");
+    if (!radioSol || !cardSol || !cardLluvia) return;
+
+    if (radioSol.checked) {
+      cardSol.className = "cursor-pointer block bg-surface-container-low p-space-lg rounded-xl border-2 border-secondary shadow-sm transition-all";
+      cardLluvia.className = "cursor-pointer block bg-surface-container-lowest p-space-lg rounded-xl border border-outline-variant/40 hover:bg-surface-container-low transition-all";
+    } else {
+      cardLluvia.className = "cursor-pointer block bg-surface-container-low p-space-lg rounded-xl border-2 border-primary-container shadow-sm transition-all";
+      cardSol.className = "cursor-pointer block bg-surface-container-lowest p-space-lg rounded-xl border border-outline-variant/40 hover:bg-surface-container-low transition-all";
+    }
+  }
+  function actualizarResumenSecador() {
+    const sel = document.getElementById("id_secador_id");
+    if (!sel || !sel.selectedOptions.length) return;
+    const opt = sel.selectedOptions[0];
+    const tasaEl = document.getElementById("secador-tasa-display");
+    const potEl = document.getElementById("secador-pot-display");
+    const atEl = document.getElementById("secador-atencion-display");
+    if (tasaEl && opt.dataset.tasa) tasaEl.textContent = opt.dataset.tasa;
+    if (potEl && opt.dataset.pot) potEl.textContent = opt.dataset.pot;
+    if (atEl && opt.dataset.atencion) atEl.textContent = opt.dataset.atencion;
+  }
+  document.addEventListener("DOMContentLoaded", function () {
+    actualizarTarjetasClima();
+    actualizarResumenSecador();
+  });
+</script>
+{% endblock %}

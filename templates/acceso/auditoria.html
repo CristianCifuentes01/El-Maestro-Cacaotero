@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Bitácora de Auditoría — El Maestro Cacaotero{% endblock %}
+{% block content %}
+<div class="flex flex-col gap-space-lg">
+  <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-outline-variant/25 flex flex-col sm:flex-row sm:items-center justify-between gap-space-md">
+    <div>
+      <span class="font-label-caps text-label-caps uppercase text-secondary font-bold">Requisito RF-10 · Trazabilidad e Inmutabilidad</span>
+      <h1 class="font-headline-lg text-headline-lg text-primary font-bold mt-0.5">Bitácora de Auditoría de Configuración y Decisiones</h1>
+      <p class="font-body-sm text-body-sm text-on-surface-variant">
+        Cada evento conserva actor, fecha/hora UTC (presentada en America/Bogota), objeto, acción y versión.
+      </p>
+    </div>
+    <span class="px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-code text-label-code font-bold self-start sm:self-auto">
+      Solo Lectura · Inmutable
+    </span>
+  </div>
+
+  <div class="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/25 overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="bg-surface-container-low text-on-surface-variant font-label-caps text-label-caps uppercase border-b border-outline-variant/30">
+            <th class="py-3 px-4">Fecha / Hora (COT)</th>
+            <th class="py-3 px-4">Actor y Rol</th>
+            <th class="py-3 px-4">Acción</th>
+            <th class="py-3 px-4">Objeto / ID</th>
+            <th class="py-3 px-4">Versión</th>
+            <th class="py-3 px-4">Detalle Registrado</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-surface-container font-body-sm text-body-sm">
+          {% for ev in eventos %}
+          <tr class="hover:bg-surface-container-low/60">
+            <td class="py-3 px-4 font-label-code text-label-code whitespace-nowrap">
+              {{ ev.fecha_hora|date:"d/m/Y H:i:s" }}
+            </td>
+            <td class="py-3 px-4">
+              {% if ev.actor %}
+                <div class="font-semibold text-primary">{{ ev.actor.nombre_completo }}</div>
+                <div class="font-label-code text-[11px] text-on-surface-variant">{{ ev.actor.get_rol_display }}</div>
+              {% else %}
+                <span class="font-label-code text-on-surface-variant">Sistema</span>
+              {% endif %}
+            </td>
+            <td class="py-3 px-4">
+              <span class="px-2 py-0.5 rounded bg-surface-container-high font-label-code text-[11px] font-bold text-primary">
+                {{ ev.accion }}
+              </span>
+            </td>
+            <td class="py-3 px-4 font-label-code text-label-code">
+              {{ ev.objeto_tipo }} #{{ ev.objeto_id }}
+            </td>
+            <td class="py-3 px-4 font-label-code text-label-code font-bold text-secondary">
+              {{ ev.version }}
+            </td>
+            <td class="py-3 px-4 font-label-code text-[11px] text-on-surface-variant max-w-md truncate">
+              {{ ev.detalle }}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6" class="py-8 text-center text-on-surface-variant">No hay eventos registrados aún.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

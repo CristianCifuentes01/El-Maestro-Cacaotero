@@ -1,0 +1,28 @@
+/* Estilos adicionales del sistema Agroindustrial Precision — El Maestro Cacaotero */
+:root {
+  --color-primary: #321716;
+  --color-primary-container: #4a2c2a;
+  --color-secondary: #1b6d24;
+  --color-surface: #f8f9ff;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: #f8f9ff;
+  color: #121c2a;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Accesibilidad por teclado en terminales de planta y pantallas de 360px */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #4a2c2a;
+  outline-offset: 2px;
+}

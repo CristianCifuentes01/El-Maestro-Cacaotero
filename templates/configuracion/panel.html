@@ -1,0 +1,300 @@
+{% extends "base.html" %}
+{% load l10n %}
+{% block title %}Parámetros Versionados, Tarifas y Clima IDEAM — El Maestro Cacaotero{% endblock %}
+{% block content %}
+<div class="flex flex-col gap-space-lg">
+  <!-- Encabezado -->
+  <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-outline-variant/25 flex flex-col sm:flex-row sm:items-center justify-between gap-space-md">
+    <div>
+      <span class="font-label-caps text-label-caps uppercase text-secondary font-bold">Requisitos RF-04 y RF-05 · Inmutabilidad por Diseño</span>
+      <h1 class="font-headline-lg text-headline-lg text-primary font-bold mt-0.5">Gestión de Parámetros, Tarifas e Importación Climática IDEAM</h1>
+      <p class="font-body-sm text-body-sm text-on-surface-variant">
+        Cada modificación crea una nueva versión (<code>version + 1</code>) sin sobrescribir las anteriores. Las simulaciones históricas conservan su tarifa y parámetros originales.
+      </p>
+    </div>
+    <div class="px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/30 font-label-code text-label-code shrink-0">
+      Rol activo: <strong class="text-primary">{{ user.get_rol_display }}</strong>
+    </div>
+  </div>
+
+  <!-- Fila 1: Versionado de Parámetros (Umbral U y Meta Hf) + Versionado de Tarifas -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg">
+    <!-- Parámetros Umbral U y Objetivo Hf -->
+    <div class="lg:col-span-6 bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-outline-variant/25 flex flex-col justify-between gap-space-md">
+      <div>
+        <div class="flex items-center justify-between mb-space-sm">
+          <span class="font-label-caps text-label-caps uppercase text-primary font-bold">Umbral U y Humedad Objetivo Hf</span>
+          <span class="px-2 py-0.5 rounded bg-secondary-container text-on-secondary-container font-label-code text-[11px] font-bold">
+            Vigente: v{{ parametros_actuales.version|default:"1" }}
+          </span>
+        </div>
+        <p class="font-body-sm text-[12px] text-on-surface-variant mb-space-md">
+          Regla de configuración: <code>0 &lt; Hf &le; U &lt; 100 %</code>. Si se adopta un umbral del 7%, el sistema exige un objetivo compatible antes de activar la configuración.
+        </p>
+
+        {% if user.puede_configurar %}
+        <form method="post" class="flex flex-col gap-space-sm">
+          {% csrf_token %}
+          <input type="hidden" name="accion" value="publicar_parametros">
+          {% if param_form.non_field_errors %}
+            <div class="p-2 rounded bg-error-container text-on-error-container text-[12px]">{{ param_form.non_field_errors.0 }}</div>
+          {% endif %}
+          <div class="grid grid-cols-2 gap-space-sm">
+            <div class="flex flex-col gap-1">
+              <label class="font-title-sm text-[12px] text-primary font-semibold">Umbral Recepción U (%)</label>
+              <input name="umbral_recepcion_pct" type="number" step="0.01" required
+                     value="{{ param_form.umbral_recepcion_pct.value|unlocalize|default:'8.00' }}"
+                     class="px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/50 font-label-code text-body-sm font-bold text-primary tabular-nums">
+              {% if param_form.umbral_recepcion_pct.errors %}
+                <span class="text-[11px] text-error font-semibold">{{ param_form.umbral_recepcion_pct.errors.0 }}</span>
+              {% endif %}
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="font-title-sm text-[12px] text-primary font-semibold">Humedad Objetivo Hf (%)</label>
+              <input name="humedad_objetivo_pct" type="number" step="0.01" required
+                     value="{{ param_form.humedad_objetivo_pct.value|unlocalize|default:'7.50' }}"
+                     class="px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/50 font-label-code text-body-sm font-bold text-primary tabular-nums">
+              {% if param_form.humedad_objetivo_pct.errors %}
+                <span class="text-[11px] text-error font-semibold">{{ param_form.humedad_objetivo_pct.errors.0 }}</span>
+              {% endif %}
+            </div>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="font-title-sm text-[12px] text-primary font-semibold">Fuente Técnica / Norma</label>
+            <input name="fuente" type="text" required
+                   value="{{ param_form.fuente.value|default:'NTC 1252 / Planta Tumaco' }}"
+                   class="px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/50 font-body-sm text-body-sm text-primary">
+          </div>
+          <button type="submit"
+                  class="mt-1 py-2.5 px-4 rounded-lg bg-primary-container text-on-primary hover:bg-primary font-title-sm text-body-sm font-bold shadow-sm">
+            Publicar Nueva Versión de Parámetros (v+1)
+          </button>
+        </form>
+        {% else %}
+        <div class="p-space-md rounded-lg bg-surface-container-low font-body-sm text-body-sm text-on-surface-variant">
+          Modo lectura para su perfil (<strong>{{ user.get_rol_display }}</strong>). Cambie al perfil <strong>Administrador</strong> en la barra superior para publicar nuevas versiones de parámetros.
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Historial de Versiones de Parámetros -->
+      <div class="pt-space-sm border-t border-outline-variant/20">
+        <span class="font-label-caps text-[10px] uppercase text-on-surface-variant block mb-1">Versiones Publicadas</span>
+        <div class="space-y-1 max-h-36 overflow-y-auto font-label-code text-[11px]">
+          {% for vp in historial_parametros %}
+          <div class="flex items-center justify-between py-1 px-2 rounded {% if vp.vigente %}bg-secondary-container/30 font-bold{% else %}bg-surface-container-low{% endif %}">
+            <span>v{{ vp.version }} · U={{ vp.umbral_recepcion_pct }}% / Hf={{ vp.humedad_objetivo_pct }}%</span>
+            <span>{{ vp.vigente_desde|date:"d/m/Y H:i" }} {% if vp.vigente %}(VIGENTE){% endif %}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Tarifas Energéticas y Laborales Versionadas -->
+    <div class="lg:col-span-6 bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-outline-variant/25 flex flex-col justify-between gap-space-md">
+      <div>
+        <div class="flex items-center justify-between mb-space-sm">
+          <span class="font-label-caps text-label-caps uppercase text-primary font-bold">Tarifas Energéticas y Laborales (RF-04)</span>
+          <span class="px-2 py-0.5 rounded bg-secondary-container text-on-secondary-container font-label-code text-[11px] font-bold">
+            Vigente: v{{ tarifa_actual.version|default:"1" }}
+          </span>
+        </div>
+        <p class="font-body-sm text-[12px] text-on-surface-variant mb-space-md">
+          Una modificación genera una versión nueva. Las simulaciones anteriores conservan su tarifa original.
+        </p>
+
+        {% if user.puede_configurar %}
+        <form method="post" class="flex flex-col gap-space-sm">
+          {% csrf_token %}
+          <input type="hidden" name="accion" value="publicar_tarifa">
+          <div class="grid grid-cols-2 gap-space-sm">
+            <div class="flex flex-col gap-1">
+              <label class="font-title-sm text-[12px] text-primary font-semibold">Tarifa Eléctrica (COP/kWh)</label>
+              <input name="tarifa_electrica_cop_kwh" type="number" step="0.01"
+                     value="{{ tarifa_form.tarifa_electrica_cop_kwh.value|unlocalize|default:'800.00' }}"
+                     class="px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/50 font-label-code text-body-sm font-bold text-primary tabular-nums">
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="font-title-sm text-[12px] text-primary font-semibold">Costo Laboral (COP/h)</label>
+              <input name="costo_laboral_cop_h" type="number" step="0.01"
+                     value="{{ tarifa_form.costo_laboral_cop_h.value|unlocalize|default:'10000.00' }}"
+                     class="px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/50 font-label-code text-body-sm font-bold text-primary tabular-nums">
+            </div>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="font-title-sm text-[12px] text-primary font-semibold">Procedencia / Factura</label>
+            <input name="fuente" type="text" required
+                   value="{{ tarifa_form.fuente.value|default:'Factura CEDENAR / Nómina Planta Tumaco' }}"
+                   class="px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/50 font-body-sm text-body-sm text-primary">
+          </div>
+          <button type="submit"
+                  class="mt-1 py-2.5 px-4 rounded-lg bg-primary-container text-on-primary hover:bg-primary font-title-sm text-body-sm font-bold shadow-sm">
+            Publicar Nueva Versión de Tarifa (v+1)
+          </button>
+        </form>
+        {% else %}
+        <div class="p-space-md rounded-lg bg-surface-container-low font-body-sm text-body-sm text-on-surface-variant">
+          Tarifa vigente actual: <strong>${{ tarifa_actual.tarifa_electrica_cop_kwh|floatformat:0 }} COP/kWh</strong> · Mano de obra: <strong>${{ tarifa_actual.costo_laboral_cop_h|floatformat:0 }} COP/h</strong>.
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Historial de Tarifas -->
+      <div class="pt-space-sm border-t border-outline-variant/20">
+        <span class="font-label-caps text-[10px] uppercase text-on-surface-variant block mb-1">Historial de Versiones de Tarifa</span>
+        <div class="space-y-1 max-h-36 overflow-y-auto font-label-code text-[11px] tabular-nums">
+          {% for vt in historial_tarifas %}
+          <div class="flex items-center justify-between py-1 px-2 rounded {% if vt.vigente %}bg-secondary-container/30 font-bold{% else %}bg-surface-container-low{% endif %}">
+            <span>v{{ vt.version }} · Elec: ${{ vt.tarifa_electrica_cop_kwh|default:"Indet." }}/kWh · MOD: ${{ vt.costo_laboral_cop_h|default:"Indet." }}/h</span>
+            <span>{{ vt.vigente_desde|date:"d/m/Y H:i" }} {% if vt.vigente %}(VIGENTE){% endif %}</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fila 2: Importación de Clima CSV (Portal DHIME del IDEAM) y Escenario Manual Declarado (RF-05) -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg">
+    <!-- Importador CSV DHIME IDEAM -->
+    <div class="lg:col-span-6 bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-outline-variant/25 flex flex-col gap-space-md">
+      <div>
+        <span class="font-label-caps text-label-caps uppercase text-secondary font-bold">Portal DHIME del IDEAM · RF-05</span>
+        <h2 class="font-headline-md text-headline-md text-primary font-bold mt-0.5">Importar CSV Meteorológico Validado</h2>
+        <p class="font-body-sm text-[12px] text-on-surface-variant mt-0.5">
+          Valida estación, fecha/hora, temperatura (°C), humedad relativa (%) y precipitación (mm). Rechaza duplicados conflictivos e identifica variables faltantes.
+        </p>
+      </div>
+
+      <form method="post" enctype="multipart/form-data" class="flex flex-col gap-space-sm">
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="importar_csv">
+        {% if csv_form.non_field_errors %}
+          <div class="p-2.5 rounded-lg bg-error-container text-on-error-container font-body-sm text-[12px]">
+            {{ csv_form.non_field_errors.0 }}
+          </div>
+        {% endif %}
+
+        <div class="flex flex-col gap-1">
+          <label class="font-title-sm text-[12px] text-primary font-semibold">Subir archivo CSV DHIME (.csv)</label>
+          <input name="archivo_csv" type="file" accept=".csv,text/csv"
+                 class="px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/40 font-label-code text-[12px]">
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label class="font-title-sm text-[12px] text-primary font-semibold">O pegar filas CSV DHIME directamente</label>
+          <textarea name="contenido_csv_texto" rows="4"
+                    class="w-full p-2.5 rounded-lg bg-surface-container-low border border-outline-variant/40 font-label-code text-[11px] text-primary">{{ csv_form.contenido_csv_texto.value|default:'' }}</textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-sm">
+          <div class="flex flex-col gap-1">
+            <label class="font-title-sm text-[12px] text-primary font-semibold">Clasificación de escenario</label>
+            <select name="escenario_elegido"
+                    class="px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/40 font-label-code text-[12px] text-primary">
+              <option value="">Automático según datos CSV</option>
+              <option value="favorable">Día Soleado (Favorable)</option>
+              <option value="lluvioso">Día Nublado / Lluvioso</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="font-title-sm text-[12px] text-primary font-semibold">Fundamento (opcional)</label>
+            <input name="fundamento_operador" type="text" placeholder="ej. Serie horaria DHIME Tumaco"
+                   class="px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/40 font-body-sm text-[12px]">
+          </div>
+        </div>
+
+        <button type="submit"
+                class="mt-1 py-2.5 px-4 rounded-lg bg-secondary text-on-secondary hover:bg-secondary/90 font-title-sm text-body-sm font-bold shadow-sm">
+          Validar e Importar Clima CSV
+        </button>
+      </form>
+    </div>
+
+    <!-- Escenario Climático Manual Declarado -->
+    <div class="lg:col-span-6 bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-outline-variant/25 flex flex-col justify-between gap-space-md">
+      <div>
+        <span class="font-label-caps text-label-caps uppercase text-primary font-bold">Contingencia Operativa · RF-05</span>
+        <h2 class="font-headline-md text-headline-md text-primary font-bold mt-0.5">Declarar Escenario Climático Manual Identificado</h2>
+        <p class="font-body-sm text-[12px] text-on-surface-variant mt-0.5">
+          Si el registro meteorológico está incompleto o es para días futuros, el operador puede usar un escenario explícito registrando su fundamento.
+        </p>
+
+        <form method="post" class="flex flex-col gap-space-sm mt-space-sm">
+          {% csrf_token %}
+          <input type="hidden" name="accion" value="registrar_manual">
+          {% if manual_form.non_field_errors %}
+            <div class="p-2 rounded bg-error-container text-on-error-container text-[12px]">{{ manual_form.non_field_errors.0 }}</div>
+          {% endif %}
+
+          <div class="grid grid-cols-2 gap-space-sm">
+            <div class="flex flex-col gap-1">
+              <label class="font-title-sm text-[12px] text-primary font-semibold">Escenario Declarado</label>
+              <select name="escenario"
+                      class="px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/40 font-label-code text-body-sm text-primary">
+                <option value="favorable">Día Soleado (Favorable)</option>
+                <option value="lluvioso">Día Nublado / Lluvioso</option>
+              </select>
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="font-title-sm text-[12px] text-primary font-semibold">Punto de observación</label>
+              <input name="estacion" type="text" value="Patio de Secado Planta Tumaco"
+                     class="px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/40 font-body-sm text-body-sm text-primary">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-space-sm">
+            <div class="flex flex-col gap-1">
+              <label class="font-title-sm text-[11px] text-on-surface-variant">Temp (°C, opc.)</label>
+              <input name="temperatura_c" type="number" step="0.1" placeholder="28.5"
+                     class="px-2.5 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/40 font-label-code text-body-sm">
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="font-title-sm text-[11px] text-on-surface-variant">HR (%, opc.)</label>
+              <input name="humedad_relativa_pct" type="number" step="0.1" placeholder="82.0"
+                     class="px-2.5 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/40 font-label-code text-body-sm">
+            </div>
+            <div class="flex flex-col gap-1">
+              <label class="font-title-sm text-[11px] text-on-surface-variant">Lluvia (mm, opc.)</label>
+              <input name="precipitacion_mm" type="number" step="0.1" placeholder="0.0"
+                     class="px-2.5 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/40 font-label-code text-body-sm">
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label class="font-title-sm text-[12px] text-primary font-semibold">Fundamento técnico obligatorio *</label>
+            <input name="fundamento" type="text" required
+                   placeholder="ej. Observación directa en patio de marquesinas al inicio del turno."
+                   class="px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/40 font-body-sm text-body-sm text-primary">
+          </div>
+
+          <button type="submit"
+                  class="mt-1 py-2.5 px-4 rounded-lg bg-primary-container text-on-primary hover:bg-primary font-title-sm text-body-sm font-bold shadow-sm">
+            Activar Escenario Manual Declarado
+          </button>
+        </form>
+      </div>
+
+      <!-- Últimas Instantáneas Climáticas -->
+      <div class="pt-space-sm border-t border-outline-variant/20">
+        <span class="font-label-caps text-[10px] uppercase text-on-surface-variant block mb-1">Instantáneas Climáticas Registradas</span>
+        <div class="space-y-1 max-h-32 overflow-y-auto font-label-code text-[11px]">
+          {% for cl in historial_climas %}
+          <div class="flex items-center justify-between py-1 px-2 rounded {% if cl.activa %}bg-secondary-container/30 font-bold{% else %}bg-surface-container-low{% endif %}">
+            <span>[{{ cl.origen }}] {{ cl.get_escenario_display }} · {{ cl.estacion|truncatechars:28 }}</span>
+            <span>
+              {% if cl.registro_incompleto %}
+                <span class="text-error">Faltan: {{ cl.variables_faltantes|join:", " }}</span>
+              {% else %}
+                {{ cl.temperatura_media_c }}°C / {{ cl.humedad_relativa_pct }}%
+              {% endif %}
+            </span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

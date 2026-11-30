@@ -1,0 +1,341 @@
+{% extends "base.html" %}
+{% load l10n %}
+{% block title %}1 · Recepción de Fracción — El Maestro Cacaotero{% endblock %}
+{% block content %}
+<div class="flex flex-col w-full pb-space-lg">
+  <!-- Encabezado Paso 01 -->
+  <div class="bg-surface-container-lowest rounded-xl p-space-lg sm:p-space-xl shadow-sm border border-outline-variant/25 mb-space-lg">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-md">
+      <div class="flex flex-col gap-space-xs">
+        <span class="font-label-caps text-label-caps uppercase text-secondary font-bold tracking-wider">Pantalla 1 · Recepción (RF-02, RF-03)</span>
+        <h1 class="font-headline-lg text-headline-lg text-primary tracking-tight">Ingreso y Evaluación de Fracción de Cacao</h1>
+        <p class="font-body-md text-body-md text-on-surface-variant max-w-2xl">
+          Registre código de lote, fecha, masa evaluada en kg y humedad medida en base húmeda (%) para verificar conformidad frente al umbral vigente.
+        </p>
+      </div>
+      <div class="bg-surface-container-low px-space-md py-space-sm rounded-lg border border-outline-variant/30 shrink-0">
+        <span class="font-label-caps text-[10px] uppercase text-on-surface-variant block">Planta Operativa</span>
+        <span class="font-label-code text-body-sm font-bold text-primary">{{ planta_actual.nombre }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Grid Principal: Formulario (Col 8) + Panel Técnico NTC 1252 (Col 4) -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
+    <div class="lg:col-span-8 flex flex-col gap-space-lg">
+      <div class="bg-surface-container-lowest rounded-xl p-space-lg sm:p-space-xl shadow-sm border border-outline-variant/25">
+        <form method="post" action="{% url 'recepcion:crear_fraccion' %}" id="recepcionForm" data-prevent-double-submit="true" class="flex flex-col gap-space-lg" novalidate>
+          {% csrf_token %}
+
+          {% if form.non_field_errors %}
+          <div class="p-space-md rounded-lg bg-error-container text-on-error-container font-body-sm text-body-sm">
+            {% for err in form.non_field_errors %}{{ err }}{% endfor %}
+          </div>
+          {% endif %}
+
+          <!-- Fila 1: Código de Lote, Fecha y Tipo de Grano -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-space-md pb-space-md border-b border-surface-container-high">
+            <div class="flex flex-col gap-1">
+              <label class="font-title-sm text-body-sm text-primary font-semibold" for="id_codigo_lote">Código de lote</label>
+              <input id="id_codigo_lote" name="codigo_lote" type="text" required
+                     value="{{ form.codigo_lote.value|default:'LOT-TUM-2026-042' }}"
+                     class="w-full px-3 py-2.5 rounded-lg bg-surface-container-lowest border {% if form.codigo_lote.errors %}border-error{% else %}border-outline-variant/50{% endif %} font-label-code text-body-sm font-bold text-primary">
+              {% if form.codigo_lote.errors %}
+                <span class="font-body-sm text-[12px] text-error font-semibold">{{ form.codigo_lote.errors.0 }}</span>
+              {% endif %}
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label class="font-title-sm text-body-sm text-primary font-semibold" for="id_fecha_recepcion">Fecha y hora de recepción</label>
+              <input id="id_fecha_recepcion" name="fecha_recepcion" type="datetime-local"
+                     value="{{ form.fecha_recepcion.value|default:'' }}"
+                     class="w-full px-3 py-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant/50 font-label-code text-body-sm text-primary">
+              {% if form.fecha_recepcion.errors %}
+                <span class="font-body-sm text-[12px] text-error font-semibold">{{ form.fecha_recepcion.errors.0 }}</span>
+              {% endif %}
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label class="font-title-sm text-body-sm text-primary font-semibold" for="id_tipo_grano">Estado del grano</label>
+              <select id="id_tipo_grano" name="tipo_grano"
+                      class="w-full px-3 py-2.5 rounded-lg bg-surface-container-lowest border {% if form.tipo_grano.errors %}border-error{% else %}border-outline-variant/50{% endif %} font-body-sm text-body-sm text-primary">
+                {% for val, label in form.fields.tipo_grano.choices %}
+                  <option value="{{ val }}" {% if form.tipo_grano.value == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+              {% if form.tipo_grano.errors %}
+                <span class="font-body-sm text-[12px] text-error font-semibold">{{ form.tipo_grano.errors.0 }}</span>
+              {% endif %}
+            </div>
+          </div>
+
+          <!-- Fila 2: Masa Evaluada (kg) y Humedad en Base Húmeda (%) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-lg">
+            <div class="flex flex-col gap-space-xs">
+              <label class="font-title-sm text-body-sm text-primary font-semibold" for="id_masa_evaluada_kg">
+                Masa de la fracción evaluada (kg)
+              </label>
+              <div class="relative flex items-stretch rounded-lg shadow-sm bg-surface-container-lowest overflow-hidden border {% if form.masa_evaluada_kg.errors %}border-error{% else %}border-outline-variant/50{% endif %}">
+                <input id="id_masa_evaluada_kg" name="masa_evaluada_kg" type="number" step="0.01" min="0.01" required
+                       value="{{ form.masa_evaluada_kg.value|unlocalize|default:'100.0' }}"
+                       oninput="actualizarDiagnosticoEnVivo()"
+                       class="w-full px-space-md py-3 font-label-code text-metric-value text-primary bg-transparent focus:outline-none tabular-nums">
+                <span class="inline-flex items-center px-space-md bg-surface-container text-on-surface font-label-code text-body-sm font-bold border-l border-outline-variant/40">kg</span>
+              </div>
+              {% if form.masa_evaluada_kg.errors %}
+                <span class="font-body-sm text-[12px] text-error font-semibold">{{ form.masa_evaluada_kg.errors.0 }}</span>
+              {% else %}
+                <span class="font-body-sm text-on-surface-variant text-[12px]">Pesaje verificado en báscula de recepción (masa positiva)</span>
+              {% endif %}
+            </div>
+
+            <div class="flex flex-col gap-space-xs">
+              <label class="font-title-sm text-body-sm text-primary font-semibold flex items-center justify-between" for="id_humedad_inicial_pct">
+                <span>Humedad medida en base húmeda (%)</span>
+                <span id="badge-humedad-vivo" class="font-label-code text-error text-[11px] font-bold">Requiere secado</span>
+              </label>
+              <div class="relative flex items-stretch rounded-lg shadow-sm bg-surface-container-lowest overflow-hidden border {% if form.humedad_inicial_pct.errors %}border-error{% else %}border-outline-variant/50{% endif %}">
+                <input id="id_humedad_inicial_pct" name="humedad_inicial_pct" type="number" step="0.01" min="0.01" max="99.99" required
+                       value="{{ form.humedad_inicial_pct.value|unlocalize|default:'12.0' }}"
+                       oninput="actualizarDiagnosticoEnVivo()"
+                       class="w-full px-space-md py-3 font-label-code text-metric-value text-primary bg-transparent focus:outline-none tabular-nums">
+                <span class="inline-flex items-center px-space-md bg-surface-container text-on-surface font-label-code text-body-sm font-bold border-l border-outline-variant/40">%</span>
+              </div>
+              {% if form.humedad_inicial_pct.errors %}
+                <span class="font-body-sm text-[12px] text-error font-semibold">{{ form.humedad_inicial_pct.errors.0 }}</span>
+              {% else %}
+                <span class="font-body-sm text-on-surface-variant text-[12px]">Medición higrómetro calibrado · Rango válido (0, 100)</span>
+              {% endif %}
+            </div>
+          </div>
+
+          <!-- Fila 3: Indicador de Lote Completo vs Fracción Parcial -->
+          <div class="p-space-md rounded-xl bg-surface-container-low border border-outline-variant/30 flex flex-col gap-space-md">
+            <div class="flex items-center justify-between gap-space-sm">
+              <label class="flex items-center gap-space-sm cursor-pointer">
+                <input id="id_es_lote_completo" name="es_lote_completo" type="checkbox"
+                       {% if form.es_lote_completo.value != False %}checked{% endif %}
+                       onchange="toggleFraccionParcial()"
+                       class="w-4 h-4 accent-primary">
+                <span class="font-title-sm text-body-sm text-primary font-semibold">La fracción evaluada corresponde al lote completo</span>
+              </label>
+              <span id="badge-porcentaje-lote" class="px-2 py-0.5 rounded bg-surface-container-highest font-label-code text-[11px] font-bold text-primary">
+                100% del lote
+              </span>
+            </div>
+
+            <div id="panel-masa-total" class="{% if form.es_lote_completo.value != False and not form.masa_total_lote_kg.errors %}hidden{% endif %} pt-space-sm border-t border-outline-variant/25 grid grid-cols-1 sm:grid-cols-2 gap-space-md items-center">
+              <div class="flex flex-col gap-1">
+                <label class="font-title-sm text-body-sm text-primary font-semibold" for="id_masa_total_lote_kg">
+                  Masa total del lote informado (kg)
+                </label>
+                <div class="relative flex items-stretch rounded-lg bg-surface-container-lowest overflow-hidden border {% if form.masa_total_lote_kg.errors %}border-error{% else %}border-outline-variant/50{% endif %}">
+                  <input id="id_masa_total_lote_kg" name="masa_total_lote_kg" type="number" step="0.01"
+                         value="{{ form.masa_total_lote_kg.value|default:'' }}"
+                         placeholder="ej. 500.0"
+                         oninput="actualizarDiagnosticoEnVivo()"
+                         class="w-full px-3 py-2 font-label-code text-body-md text-primary bg-transparent focus:outline-none tabular-nums">
+                  <span class="inline-flex items-center px-3 bg-surface-container text-on-surface font-label-code text-body-sm font-bold border-l border-outline-variant/40">kg</span>
+                </div>
+                {% if form.masa_total_lote_kg.errors %}
+                  <span class="font-body-sm text-[12px] text-error font-semibold">{{ form.masa_total_lote_kg.errors.0 }}</span>
+                {% endif %}
+              </div>
+              <div class="font-body-sm text-[12px] text-on-surface-variant">
+                Regla RF-02: si se registra la masa total del lote, la fracción evaluada debe ser menor o igual al total informado.
+              </div>
+            </div>
+          </div>
+
+          <!-- Fila 4: Observaciones -->
+          <div class="flex flex-col gap-1">
+            <label class="font-title-sm text-body-sm text-primary font-semibold" for="id_observaciones">
+              Observaciones del grano (opcional)
+            </label>
+            <input id="id_observaciones" name="observaciones" type="text"
+                   value="{{ form.observaciones.value|default:'' }}"
+                   class="w-full px-space-md py-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant/50 text-primary font-body-sm">
+          </div>
+
+          <!-- Botones de Acción -->
+          <div class="pt-space-md border-t border-surface-container-high flex flex-col sm:flex-row items-center justify-between gap-space-md">
+            <button type="button" onclick="cargarCasoPrueba100kg()"
+                    class="w-full sm:w-auto px-space-md py-2.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface font-title-sm text-body-sm flex items-center justify-center gap-1.5 transition-colors">
+              <span class="material-symbols-outlined text-[18px]">science</span>
+              <span>Cargar Caso Sintético Verificable (100 kg @ 12%)</span>
+            </button>
+
+            <button type="submit"
+                    class="w-full sm:w-auto px-space-xl py-3 rounded-lg bg-primary-container text-on-primary hover:bg-primary transition-all font-title-sm text-body-sm font-semibold flex items-center justify-center gap-space-xs shadow-md">
+              <span>Evaluar humedad y continuar</span>
+              <span class="material-symbols-outlined text-[20px]">arrow_forward</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Recepciones Recientes en esta Planta -->
+      {% if fracciones_recientes %}
+      <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-outline-variant/25">
+        <div class="flex items-center justify-between mb-space-sm">
+          <span class="font-label-caps text-label-caps uppercase text-on-surface-variant font-bold">Fracciones Evaluadas Recientemente en {{ planta_actual.nombre }}</span>
+          <a href="{% url 'decisiones:historial' %}" class="font-label-code text-label-code text-primary font-semibold hover:underline">Ver historial completo →</a>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse font-body-sm text-body-sm">
+            <thead>
+              <tr class="border-b border-outline-variant/30 font-label-caps text-[10px] uppercase text-on-surface-variant">
+                <th class="py-2 pr-3">Lote / Rev</th>
+                <th class="py-2 px-3 text-right">Masa (Mi)</th>
+                <th class="py-2 px-3 text-right">Humedad (Hi)</th>
+                <th class="py-2 px-3 text-right">Agua a retirar (W)</th>
+                <th class="py-2 px-3">Estado</th>
+                <th class="py-2 pl-3 text-right">Acción</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-surface-container">
+              {% for f in fracciones_recientes %}
+              <tr class="hover:bg-surface-container-low/60">
+                <td class="py-2.5 pr-3 font-label-code font-bold text-primary">{{ f.codigo_compuesto }}</td>
+                <td class="py-2.5 px-3 text-right font-label-code tabular-nums">{{ f.masa_evaluada_kg }} kg</td>
+                <td class="py-2.5 px-3 text-right font-label-code tabular-nums">{{ f.humedad_inicial_pct }}%</td>
+                <td class="py-2.5 px-3 text-right font-label-code tabular-nums">{{ f.agua_por_retirar_kg|floatformat:2 }} kg</td>
+                <td class="py-2.5 px-3">
+                  {% if f.requiere_secado %}
+                    <span class="px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed font-label-code text-[11px] font-bold">Requiere secado</span>
+                  {% else %}
+                    <span class="px-2 py-0.5 rounded bg-secondary-container text-on-secondary-container font-label-code text-[11px] font-bold">Conforme</span>
+                  {% endif %}
+                </td>
+                <td class="py-2.5 pl-3 text-right">
+                  <a href="{% url 'recepcion:preparacion' f.id %}" class="font-label-code text-label-code text-primary font-bold hover:underline">Abrir →</a>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Columna Derecha (Col 4): Parámetros Vigentes y Criterio NTC 1252 -->
+    <div class="lg:col-span-4 flex flex-col gap-space-lg">
+      <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-outline-variant/25 flex flex-col gap-space-md">
+        <div class="flex items-center justify-between pb-space-xs border-b border-surface-container-high">
+          <span class="font-label-caps text-label-caps uppercase text-primary font-bold">Criterio de Calidad Vigente</span>
+          <span class="font-label-code text-[11px] bg-surface-container px-2 py-0.5 rounded text-primary font-bold">
+            v{{ parametros.version|default:"1" }}
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-space-sm">
+          <div class="p-space-md rounded-lg bg-surface-container-low flex flex-col gap-0.5">
+            <span class="font-label-caps text-[10px] text-on-surface-variant uppercase">Umbral Recepción (U)</span>
+            <div class="font-metric-value text-[22px] text-secondary font-bold tabular-nums" id="umbral-u-val" data-umbral="{{ parametros.umbral_recepcion_pct|default:'8.00' }}">
+              ≤ {{ parametros.umbral_recepcion_pct|default:"8.00" }}%
+            </div>
+            <span class="font-body-sm text-[11px] text-on-surface-variant">Límite sin secado</span>
+          </div>
+
+          <div class="p-space-md rounded-lg bg-surface-container-low flex flex-col gap-0.5">
+            <span class="font-label-caps text-[10px] text-on-surface-variant uppercase">Humedad Objetivo (Hf)</span>
+            <div class="font-metric-value text-[22px] text-primary font-bold tabular-nums" id="objetivo-hf-val" data-objetivo="{{ parametros.humedad_objetivo_pct|default:'7.50' }}">
+              {{ parametros.humedad_objetivo_pct|default:"7.50" }}%
+            </div>
+            <span class="font-body-sm text-[11px] text-on-surface-variant">Meta de cálculo</span>
+          </div>
+        </div>
+
+        <!-- Diagnóstico Dinámico Previo -->
+        <div id="card-diagnostico-vivo" class="p-space-md rounded-lg bg-error-container text-on-error-container flex flex-col gap-1">
+          <span class="font-label-caps text-label-caps uppercase font-bold text-error" id="titulo-diagnostico-vivo">Diagnóstico Preliminar</span>
+          <div class="font-metric-value text-metric-value font-bold tabular-nums" id="valor-diagnostico-vivo">12,0% (Exceso +4,0%)</div>
+          <p class="font-body-sm text-[12px]" id="texto-diagnostico-vivo">
+            Supera el umbral vigente. Al continuar se habilitará la simulación comparativa Sol vs. Mecánico.
+          </p>
+        </div>
+
+        <div class="p-space-md rounded-lg bg-surface-container text-on-surface flex items-center justify-between font-label-code text-body-sm">
+          <span>Siguiente pantalla:</span>
+          <span class="font-bold text-primary">2 · Preparación</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function toggleFraccionParcial() {
+    const chk = document.getElementById("id_es_lote_completo");
+    const panel = document.getElementById("panel-masa-total");
+    if (!chk || !panel) return;
+    if (chk.checked) {
+      panel.classList.add("hidden");
+    } else {
+      panel.classList.remove("hidden");
+    }
+    actualizarDiagnosticoEnVivo();
+  }
+
+  function actualizarDiagnosticoEnVivo() {
+    const masa = parseFloat(document.getElementById("id_masa_evaluada_kg")?.value) || 0;
+    const humedad = parseFloat(document.getElementById("id_humedad_inicial_pct")?.value) || 0;
+    const chkCompleto = document.getElementById("id_es_lote_completo")?.checked;
+    const masaTotal = parseFloat(document.getElementById("id_masa_total_lote_kg")?.value) || masa;
+    const umbralEl = document.getElementById("umbral-u-val");
+    const umbral = parseFloat((umbralEl?.dataset.umbral || "8.0").replace(",", ".")) || 8.0;
+
+    const badgeLote = document.getElementById("badge-porcentaje-lote");
+    if (badgeLote) {
+      if (chkCompleto || masaTotal <= 0) {
+        badgeLote.textContent = "100% del lote";
+      } else {
+        const pct = Math.min(100, Math.round((masa / masaTotal) * 100));
+        badgeLote.textContent = pct + "% del lote (" + masaTotal.toFixed(1) + " kg)";
+      }
+    }
+
+    const badgeHum = document.getElementById("badge-humedad-vivo");
+    const cardDiag = document.getElementById("card-diagnostico-vivo");
+    const valorDiag = document.getElementById("valor-diagnostico-vivo");
+    const textoDiag = document.getElementById("texto-diagnostico-vivo");
+
+    if (humedad > umbral) {
+      const exceso = (humedad - umbral).toFixed(2);
+      if (badgeHum) {
+        badgeHum.textContent = "Supera umbral (+ " + exceso + "%)";
+        badgeHum.className = "font-label-code text-error text-[11px] font-bold";
+      }
+      if (cardDiag) {
+        cardDiag.className = "p-space-md rounded-lg bg-error-container text-on-error-container flex flex-col gap-1";
+        valorDiag.textContent = humedad.toFixed(2) + "% (Exceso +" + exceso + "%)";
+        textoDiag.textContent = "Supera el límite seguro (" + umbral.toFixed(2) + "%). Habilita simulación de secado.";
+      }
+    } else if (humedad > 0) {
+      if (badgeHum) {
+        badgeHum.textContent = "Conforme (≤ " + umbral.toFixed(2) + "%)";
+        badgeHum.className = "font-label-code text-secondary text-[11px] font-bold";
+      }
+      if (cardDiag) {
+        cardDiag.className = "p-space-md rounded-lg bg-secondary-container/40 text-on-secondary-fixed flex flex-col gap-1";
+        valorDiag.textContent = humedad.toFixed(2) + "% (Conforme)";
+        textoDiag.textContent = "Cumple el umbral vigente. Se registrará 'Sin secado adicional'.";
+      }
+    }
+  }
+
+  function cargarCasoPrueba100kg() {
+    document.getElementById("id_codigo_lote").value = "LOT-TUM-2026-042";
+    document.getElementById("id_masa_evaluada_kg").value = "100.0";
+    document.getElementById("id_humedad_inicial_pct").value = "12.0";
+    document.getElementById("id_es_lote_completo").checked = true;
+    document.getElementById("id_tipo_grano").value = "FERMENTADO";
+    toggleFraccionParcial();
+  }
+
+  document.addEventListener("DOMContentLoaded", actualizarDiagnosticoEnVivo);
+</script>
+{% endblock %}

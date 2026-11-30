@@ -1,0 +1,22 @@
+{% if messages %}
+<div class="flex flex-col gap-space-sm mb-space-md" role="status" aria-live="polite">
+  {% for message in messages %}
+    {% if message.tags == 'error' %}
+      <div class="p-space-md rounded-xl bg-error-container text-on-error-container border border-error/30 flex items-start gap-space-sm shadow-sm">
+        <span class="material-symbols-outlined text-[20px] text-error shrink-0">error</span>
+        <div class="font-body-sm text-body-sm font-medium">{{ message }}</div>
+      </div>
+    {% elif message.tags == 'warning' %}
+      <div class="p-space-md rounded-xl bg-tertiary-fixed text-on-tertiary-fixed border border-on-tertiary-container/30 flex items-start gap-space-sm shadow-sm">
+        <span class="material-symbols-outlined text-[20px] text-on-tertiary-container shrink-0">warning</span>
+        <div class="font-body-sm text-body-sm font-medium">{{ message }}</div>
+      </div>
+    {% else %}
+      <div class="p-space-md rounded-xl bg-secondary-container/40 text-on-secondary-fixed border border-secondary/30 flex items-start gap-space-sm shadow-sm">
+        <span class="material-symbols-outlined text-[20px] text-secondary shrink-0">check_circle</span>
+        <div class="font-body-sm text-body-sm font-medium">{{ message }}</div>
+      </div>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endif %}

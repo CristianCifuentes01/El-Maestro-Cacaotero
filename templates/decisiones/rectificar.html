@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Rectificar Decisión Operativa — {{ fraccion.codigo_compuesto }}{% endblock %}
+{% block content %}
+<div class="max-w-3xl mx-auto flex flex-col gap-space-lg">
+  {% if conflicto_mensaje %}
+  <div class="p-space-md rounded-xl bg-error-container text-on-error-container border border-error font-body-sm">
+    <strong>HTTP 409 Conflict:</strong> {{ conflicto_mensaje }}
+  </div>
+  {% endif %}
+
+  <div class="bg-surface-container-lowest rounded-xl p-space-lg sm:p-space-xl shadow-md border border-outline-variant/25 flex flex-col gap-space-lg">
+    <div>
+      <span class="font-label-caps text-label-caps uppercase text-on-tertiary-container font-bold">Regla de Estado · Rectificación Encadenada (RF-09)</span>
+      <h1 class="font-headline-lg text-headline-lg text-primary font-bold mt-1">
+        Rectificar Decisión del Lote {{ fraccion.codigo_compuesto }}
+      </h1>
+      <p class="font-body-sm text-body-sm text-on-surface-variant mt-1">
+        Una rectificación crea una decisión nueva con motivo obligatorio y vínculo inmutable a la decisión sustituida. Solo una decisión queda vigente por fracción.
+      </p>
+    </div>
+
+    <!-- Resumen de la Decisión que será Sustituida -->
+    <div class="p-space-md rounded-lg bg-surface-container-low border border-outline-variant/30 flex flex-col gap-1">
+      <span class="font-label-caps text-[10px] uppercase text-on-surface-variant font-bold">Decisión Vigente Actual (Será Sustituida)</span>
+      <div class="font-title-sm text-body-md text-primary font-bold">
+        v{{ decision_actual.version_decision }} · {{ decision_actual.get_alternativa_display }}
+        {% if decision_actual.resultado_elegido and decision_actual.resultado_elegido.costo_total_cop != None %}
+          (${{ decision_actual.resultado_elegido.costo_total_cop|floatformat:0 }} COP)
+        {% endif %}
+      </div>
+      <div class="font-label-code text-[11px] text-on-surface-variant">
+        Autor: {{ decision_actual.confirmado_por.nombre_completo|default:"Operador" }} · Fecha: {{ decision_actual.confirmado_en|date:"d/m/Y H:i" }} COT
+      </div>
+      {% if decision_actual.motivo %}
+      <div class="font-body-sm text-[12px] italic text-on-surface-variant mt-1">
+        Motivo anterior: "{{ decision_actual.motivo }}"
+      </div>
+      {% endif %}
+    </div>
+
+    <form method="post" data-prevent-double-submit="true" class="flex flex-col gap-space-md">
+      {% csrf_token %}
+      {{ form.clave_idempotencia }}
+      {{ form.version_esperada }}
+
+      <div class="flex flex-col gap-1.5">
+        <label class="font-title-sm text-body-sm text-primary font-semibold">Seleccione la alternativa para la nueva decisión vigente</label>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-sm">
+          {% for res in resultados_disponibles %}
+          <label class="p-space-md rounded-lg border border-outline-variant/50 bg-surface-container-lowest hover:bg-surface-container-low cursor-pointer flex items-start gap-2">
+            <input type="radio" name="resultado_id" value="{{ res.id }}"
+                   {% if form.resultado_id.value|stringformat:"s" == res.id|stringformat:"s" %}checked{% endif %}
+                   class="mt-1 accent-primary">
+            <div>
+              <div class="font-title-sm text-body-sm font-bold text-primary">{{ res.get_metodo_display }}</div>
+              <div class="font-label-code text-[11px] text-secondary font-bold tabular-nums">
+                {% if res.costo_total_cop != None %}${{ res.costo_total_cop|floatformat:0 }} COP{% else %}Costo indeterminado{% endif %}
+              </div>
+              <div class="font-label-code text-[11px] text-on-surface-variant tabular-nums">
+                {% if res.metodo == 'sol' %}{{ res.jornadas_equivalentes|floatformat:2 }} jornadas ({{ res.dias_calendario }} días){% else %}{{ res.duracion_horas_activas|floatformat:2 }} h continuas{% endif %}
+              </div>
+            </div>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <label for="id_motivo" class="font-title-sm text-body-sm text-primary font-semibold">
+          Motivo obligatorio de la rectificación (RF-09) *
+        </label>
+        <textarea id="id_motivo" name="motivo" rows="3" required
+                  placeholder="Explique por qué se sustituye la decisión anterior (ej. cambio brusco a lluvia en Tumaco, falla en equipo, etc.)..."
+                  class="w-full p-space-md rounded-lg bg-surface-container-lowest border {% if form.motivo.errors %}border-error{% else %}border-outline-variant/50{% endif %} font-body-sm text-body-sm">{{ form.motivo.value|default:'' }}</textarea>
+        {% if form.motivo.errors %}
+          <span class="font-body-sm text-[12px] text-error font-semibold">{{ form.motivo.errors.0 }}</span>
+        {% endif %}
+      </div>
+
+      <div class="pt-space-sm border-t border-outline-variant/20 flex items-center justify-between gap-space-sm">
+        <a href="{% url 'decisiones:historial' %}?detalle={{ decision_actual.id }}"
+           class="px-space-md py-2.5 rounded-lg bg-surface-container-low text-on-surface font-title-sm text-body-sm">
+          Cancelar
+        </a>
+        <button type="submit"
+                class="px-space-lg py-3 rounded-lg bg-primary-container text-on-primary hover:bg-primary font-title-sm text-body-sm font-bold shadow-md">
+          Guardar Rectificación y Actualizar Vigencia
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
