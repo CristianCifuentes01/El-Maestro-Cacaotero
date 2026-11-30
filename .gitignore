@@ -1,8 +1,39 @@
-node_modules/
+# Entornos virtuales
+.venv/
+venv/
+env/
+ENV/
+
+# Variables de entorno y secretos
 .env
 .env.local
+.env.*.local
+
+# Base de datos local (evita conflictos binarios de merge)
+*.sqlite3
+db.sqlite3
+
+# Python y compilados
+__pycache__/
+*.py[cod]
+*$py.class
+*.log
+
+# Pruebas y cobertura
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Empaquetado y distribución
 dist/
 build/
-__pycache__/
-.venv/
-*.log
+*.egg-info/
+
+# Frontend / dependencias
+node_modules/
+
+# Archivos de IDE y sistema operativo
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
