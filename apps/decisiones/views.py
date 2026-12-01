@@ -1,6 +1,7 @@
 """Vistas delgadas para Pantallas 3 (Simulación), 4 (Comparación), 5 (Decisión) y 6 (Historial)."""
 import uuid
 from decimal import Decimal
+from typing import Optional
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
