@@ -147,7 +147,18 @@ def importar_clima_desde_csv(
         )
         raise ValidationError(" | ".join(resultado.errores))
 
-    escenario_final = escenario_elegido if escenario_elegido in ("favorable", "lluvioso") else resultado.escenario_sugerido
+    if escenario_elegido in ("favorable", "lluvioso"):
+        escenario_final = escenario_elegido
+        etiqueta_esc = "Soleado" if escenario_final == "favorable" else "Nublado / Lluvioso"
+        regla_final = (
+            f"Clasificación explícita registrada al importar CSV ({nombre_archivo}): {etiqueta_esc}."
+        )
+    elif resultado.clasificable and resultado.escenario_sugerido:
+        escenario_final = resultado.escenario_sugerido
+        regla_final = resultado.regla_clasificacion
+    else:
+        escenario_final = ""
+        regla_final = ""
 
     InstantaneaClima.objects.filter(planta=planta, activa=True).update(activa=False)
 
@@ -156,15 +167,19 @@ def importar_clima_desde_csv(
         origen=OrigenClimaTipo.IDEAM_CSV,
         estacion=resultado.estacion,
         escenario=escenario_final,
+        fecha_medicion=resultado.fecha_medicion_mas_reciente,
+        periodo_referencia=resultado.periodo_observado,
         archivo_origen=nombre_archivo,
         temperatura_media_c=resultado.temperatura_media_c,
         humedad_relativa_pct=resultado.humedad_relativa_pct,
         precipitacion_mm=resultado.precipitacion_total_mm,
-        radiacion_kwh_m2=Decimal("4.80") if escenario_final == "favorable" else Decimal("2.30"),
+        radiacion_kwh_m2=None,
+        es_observacion_unica=resultado.dias_distintos_observados <= 1,
+        regla_clasificacion=regla_final,
         registro_incompleto=resultado.registro_incompleto,
         variables_faltantes=resultado.variables_faltantes,
         observaciones_raw=resultado.observaciones,
-        fundamento_operador=fundamento_operador or f"Importado desde CSV DHIME ({len(resultado.observaciones)} observaciones).",
+        fundamento_operador=fundamento_operador or "",
         activa=True,
         creado_por=actor if (actor and actor.is_authenticated) else None,
     )

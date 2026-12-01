@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from apps.acceso.models import RolUsuario
 from apps.acceso.permisos import obtener_planta_usuario
 from .forms import ClimaManualForm, ImportarClimaCSVForm, TarifaForm, VersionParametrosForm
@@ -21,10 +22,14 @@ from .services import (
     registrar_clima_manual,
 )
 
-CSV_EJEMPLO_DHIME = """estacion,fecha_hora,temperatura_c,humedad_relativa_pct,precipitacion_mm
-IDEAM-TUMACO-52055010,2026-11-30T08:00:00,28.2,81.0,0.0
-IDEAM-TUMACO-52055010,2026-11-30T11:00:00,29.6,76.5,0.0
-IDEAM-TUMACO-52055010,2026-11-30T14:00:00,29.1,78.0,0.2"""
+def _csv_ejemplo_dhime_hoy() -> str:
+    hoy = timezone.localtime(timezone.now()).strftime("%Y-%m-%d")
+    return (
+        "estacion,fecha_hora,temperatura_c,humedad_relativa_pct,precipitacion_mm\n"
+        f"IDEAM-TUMACO-52055010,{hoy}T08:00:00,28.2,81.0,0.0\n"
+        f"IDEAM-TUMACO-52055010,{hoy}T11:00:00,29.6,76.5,0.0\n"
+        f"IDEAM-TUMACO-52055010,{hoy}T14:00:00,29.1,78.0,0.2"
+    )
 
 
 @login_required
@@ -54,7 +59,7 @@ def panel_configuracion_view(request: HttpRequest) -> HttpResponse:
             "fuente": tarifa_actual.fuente if tarifa_actual else "Factura CEDENAR / Nómina Planta Tumaco",
         }
     )
-    csv_form = ImportarClimaCSVForm(initial={"contenido_csv_texto": CSV_EJEMPLO_DHIME})
+    csv_form = ImportarClimaCSVForm(initial={"contenido_csv_texto": _csv_ejemplo_dhime_hoy()})
     manual_form = ClimaManualForm()
 
     if request.method == "POST":

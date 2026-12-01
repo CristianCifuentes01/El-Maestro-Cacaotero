@@ -164,9 +164,11 @@
                     {{ d.get_alternativa_display }}
                   </div>
                   {% if d.simulacion %}
+                  {% with cinfo=d.simulacion.resumen_clima_congelado %}
                   <span class="font-label-code text-[11px] text-on-surface-variant">
-                    Clima {{ d.simulacion.clima.get_escenario_display }} · Tarifa v{{ d.simulacion.tarifa.version }}
+                    {{ cinfo.modo_clima_label }} · {{ cinfo.escenario_aplicado_label }} · Tarifa v{{ d.simulacion.tarifa.version }}
                   </span>
+                  {% endwith %}
                   {% else %}
                   <span class="font-label-code text-[11px] text-on-surface-variant">Acopio directo sin secado</span>
                   {% endif %}
@@ -266,6 +268,41 @@
             </div>
           </div>
 
+          <!-- Clima congelado en la simulación (Modo, escenario aplicado y referencia IDEAM inmutable) -->
+          {% with clima_info=sim.resumen_clima_congelado %}
+          <div class="bg-surface-container-lowest p-2.5 rounded-lg border border-outline-variant/25 flex flex-col gap-1.5 font-label-code text-[11px]">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="font-label-caps text-[10px] uppercase text-on-surface-variant">Clima utilizado (congelado)</span>
+              <span class="px-2 py-0.5 rounded font-bold {% if clima_info.es_ideam %}bg-secondary-container text-on-secondary-container{% else %}bg-tertiary-fixed text-on-tertiary-fixed{% endif %}">
+                {{ clima_info.modo_clima_label }} · {{ clima_info.escenario_aplicado_label }}
+              </span>
+            </div>
+            {% if clima_info.es_ideam %}
+              <div class="text-on-surface">
+                <strong>Estación:</strong> {{ clima_info.estacion }}
+                {% if clima_info.fecha_display %} · <strong>Fecha:</strong> {{ clima_info.fecha_display }}{% endif %}
+              </div>
+              {% if clima_info.variables %}
+              <div class="flex flex-wrap gap-1.5">
+                {% for v in clima_info.variables %}
+                  <span class="bg-surface-container-low px-1.5 py-0.5 rounded">{{ v.nombre }}: <strong class="text-primary">{{ v.valor }} {{ v.unidad }}</strong></span>
+                {% endfor %}
+              </div>
+              {% endif %}
+              {% if clima_info.regla_clasificacion %}
+              <div class="text-on-surface-variant font-body-sm text-[11px]">{{ clima_info.regla_clasificacion }}</div>
+              {% endif %}
+            {% else %}
+              <div class="text-on-surface-variant">
+                Supuestos del escenario hipotético:
+                {% for v in clima_info.variables %}
+                  {{ v.nombre }}: {{ v.valor }} {{ v.unidad }}{% if not forloop.last %} · {% endif %}
+                {% endfor %}
+              </div>
+            {% endif %}
+          </div>
+          {% endwith %}
+
           <!-- Comparación de los dos resultados conservados en la simulación -->
           <div class="grid grid-cols-2 gap-space-sm pt-1">
             {% for r in sim.resultados.all %}
@@ -279,11 +316,14 @@
               <div>Costo: <strong>{% if r.costo_total_cop != None %}${{ r.costo_total_cop|floatformat:0 }} COP{% else %}Indet.{% endif %}</strong></div>
               <div>
                 {% if r.metodo == 'sol' %}
-                  {{ r.jornadas_equivalentes|floatformat:3 }} jorn. ({{ r.dias_calendario }} días)
+                  {{ r.jornadas_equivalentes|floatformat:3 }} jorn. ({{ r.dias_calendario }} día{{ r.dias_calendario|pluralize }})
                 {% else %}
                   {{ r.duracion_horas_activas|floatformat:3 }} h · {{ r.energia_electrica_kwh|floatformat:2 }} kWh
                 {% endif %}
               </div>
+              {% if sim.basada_en_una_observacion and r.dias_calendario > 1 %}
+              <div class="text-[10px] text-on-tertiary-fixed mt-0.5">Duración estimada si se mantienen estas condiciones</div>
+              {% endif %}
             </div>
             {% endfor %}
           </div>

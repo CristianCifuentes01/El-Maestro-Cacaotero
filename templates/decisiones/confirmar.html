@@ -70,13 +70,19 @@
           <h2 class="font-headline-md text-headline-md text-primary font-bold">
             {{ resultado_provisional.get_metodo_display }}
           </h2>
+          {% with clima_info=simulacion.resumen_clima_congelado %}
           <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
             {% if resultado_provisional.metodo == 'sol' %}
-              {{ simulacion.equipo_patio.nombre }} · Escenario {{ simulacion.clima.get_escenario_display }}
+              {{ simulacion.equipo_patio.nombre }}
             {% else %}
-              {{ simulacion.equipo_secador.nombre }} · Operación continua controlada
+              {{ simulacion.equipo_secador.nombre }}
+            {% endif %}
+            · <strong>{{ clima_info.modo_clima_label }}</strong> ({{ clima_info.escenario_aplicado_label }})
+            {% if clima_info.es_ideam and clima_info.estacion %}
+              · {{ clima_info.estacion }} ({{ clima_info.fecha_display }})
             {% endif %}
           </p>
+          {% endwith %}
         </div>
 
         <!-- Matriz de Telemetría del Lote -->
@@ -102,10 +108,15 @@
             <div class="mt-1">
               {% if resultado_provisional.metodo == 'sol' %}
                 <div class="font-metric-display text-primary tracking-tight tabular-nums">{{ resultado_provisional.jornadas_equivalentes|floatformat:2 }}</div>
-                <div class="font-label-code text-label-code text-on-surface-variant">Jornadas equivalentes ({{ resultado_provisional.dias_calendario }} días cal.)</div>
+                <div class="font-label-code text-label-code text-on-surface-variant">Jornadas equivalentes ({{ resultado_provisional.dias_calendario }} día{{ resultado_provisional.dias_calendario|pluralize }} cal.)</div>
               {% else %}
                 <div class="font-metric-display text-primary tracking-tight tabular-nums">{{ resultado_provisional.duracion_horas_activas|floatformat:2 }}</div>
                 <div class="font-label-code text-label-code text-on-surface-variant">Horas de operación continua</div>
+              {% endif %}
+              {% if simulacion.basada_en_una_observacion and resultado_provisional.dias_calendario > 1 %}
+                <div class="mt-1 font-label-code text-[10px] text-on-tertiary-fixed bg-tertiary-fixed/80 px-1.5 py-0.5 rounded inline-block">
+                  Duración estimada si se mantienen estas condiciones
+                </div>
               {% endif %}
             </div>
           </div>

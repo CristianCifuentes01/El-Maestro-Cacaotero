@@ -5,7 +5,9 @@ from django.db.models import Q
 from apps.acceso.models import Usuario
 from apps.configuracion.models import (
     EquipoSecado,
+    EscenarioClimaTipo,
     InstantaneaClima,
+    OrigenClimaTipo,
     Tarifa,
     VersionParametros,
 )
@@ -17,16 +19,41 @@ class MetodoSecado(models.TextChoices):
     MECANICO = "mecanico", "Secado Mecánico"
 
 
+class ModoClimaSimulacion(models.TextChoices):
+    PREDEFINIDO = "PREDEFINIDO", "Escenario predefinido (hipotético)"
+    IDEAM = "IDEAM", "Última observación disponible del IDEAM"
+
+
 class Simulacion(models.Model):
     """
     Ejecución de simulación que congela la revisión de fracción, versión del motor,
-    instantánea climática, equipos y tarifas vigentes en una transacción (RF-04, RF-06).
+    modo y escenario climático, observación IDEAM (si aplica), equipos y tarifas vigentes en una transacción.
     """
     fraccion = models.ForeignKey(Fraccion, on_delete=models.CASCADE, related_name="simulaciones")
     motor_version = models.CharField("Versión del motor", max_length=32, default="1.0.0")
     parametros = models.ForeignKey(VersionParametros, on_delete=models.PROTECT, related_name="simulaciones")
     tarifa = models.ForeignKey(Tarifa, on_delete=models.PROTECT, related_name="simulaciones")
     clima = models.ForeignKey(InstantaneaClima, on_delete=models.PROTECT, related_name="simulaciones")
+    modo_clima = models.CharField(
+        "Modo de clima utilizado",
+        max_length=20,
+        choices=ModoClimaSimulacion.choices,
+        default=ModoClimaSimulacion.PREDEFINIDO,
+    )
+    escenario_aplicado = models.CharField(
+        "Escenario aplicado al cálculo",
+        max_length=20,
+        choices=EscenarioClimaTipo.choices,
+        default=EscenarioClimaTipo.FAVORABLE,
+    )
+    observacion_ideam = models.ForeignKey(
+        InstantaneaClima,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="simulaciones_por_observacion",
+        verbose_name="Observación IDEAM referenciada",
+    )
     equipo_patio = models.ForeignKey(
         EquipoSecado,
         on_delete=models.PROTECT,
@@ -87,8 +114,98 @@ class Simulacion(models.Model):
                 return r
         return None
 
+    @property
+    def es_modo_ideam(self) -> bool:
+        return self.modo_clima == ModoClimaSimulacion.IDEAM
+
+    @property
+    def es_modo_predefinido(self) -> bool:
+        return self.modo_clima == ModoClimaSimulacion.PREDEFINIDO
+
+    @property
+    def basada_en_una_observacion(self) -> bool:
+        snap = self.entradas_congeladas or {}
+        if "es_observacion_unica" in snap:
+            return bool(snap["es_observacion_unica"])
+        if self.es_modo_ideam and self.observacion_ideam_id:
+            return bool(self.observacion_ideam.es_observacion_unica)
+        return self.es_modo_ideam
+
+    @property
+    def resumen_clima_congelado(self) -> dict:
+        """
+        Devuelve los metadatos climáticos congelados en la simulación para mostrar en
+        Comparación, Decisión e Historial sin verse afectados por importaciones CSV posteriores.
+        """
+        from django.utils import timezone
+        from apps.configuracion.adaptadores.ideam_csv import TZ_COLOMBIA, parsear_fecha_hora_colombia
+
+        snap = self.entradas_congeladas or {}
+        modo = snap.get("modo_clima") or self.modo_clima
+        es_ideam = modo == ModoClimaSimulacion.IDEAM
+        esc = snap.get("escenario_aplicado") or self.escenario_aplicado or (self.clima.escenario if self.clima_id else "favorable")
+        esc_label = dict(EscenarioClimaTipo.choices).get(esc, esc)
+
+        obs_ref = self.observacion_ideam if self.observacion_ideam_id else (self.clima if es_ideam and self.clima_id else None)
+        estacion = snap.get("clima_estacion") or (obs_ref.estacion if obs_ref else "")
+        periodo = snap.get("clima_periodo") or (obs_ref.periodo_referencia if obs_ref else "")
+        archivo = snap.get("clima_archivo_origen") or (obs_ref.archivo_origen if obs_ref else "")
+        regla = snap.get("clima_regla_clasificacion") or (obs_ref.regla_clasificacion if obs_ref else "")
+
+        fecha_iso = snap.get("clima_fecha_medicion")
+        dt_med = parsear_fecha_hora_colombia(fecha_iso) if fecha_iso else (
+            obs_ref.fecha_medicion.astimezone(TZ_COLOMBIA) if (obs_ref and obs_ref.fecha_medicion) else None
+        )
+        hoy_col = timezone.now().astimezone(TZ_COLOMBIA).date()
+        es_de_hoy = bool(es_ideam and dt_med and dt_med.date() == hoy_col)
+
+        if dt_med:
+            fecha_display = (
+                f"Observación de hoy ({dt_med:%d/%m/%Y %H:%M} COT)"
+                if es_de_hoy
+                else f"{dt_med:%d/%m/%Y %H:%M} COT"
+            )
+        else:
+            fecha_display = periodo
+
+        temp = snap.get("clima_temperatura_c")
+        hr = snap.get("clima_humedad_relativa_pct")
+        prec = snap.get("clima_precipitacion_mm")
+        if temp is None and obs_ref and obs_ref.temperatura_media_c is not None:
+            temp = str(obs_ref.temperatura_media_c)
+        if hr is None and obs_ref and obs_ref.humedad_relativa_pct is not None:
+            hr = str(obs_ref.humedad_relativa_pct)
+        if prec is None and obs_ref and obs_ref.precipitacion_mm is not None:
+            prec = str(obs_ref.precipitacion_mm)
+
+        variables = []
+        if temp is not None:
+            variables.append({"nombre": "Temperatura media", "valor": temp, "unidad": "°C"})
+        if hr is not None:
+            variables.append({"nombre": "Humedad relativa media", "valor": hr, "unidad": "%"})
+        if prec is not None:
+            variables.append({"nombre": "Precipitación acumulada", "valor": prec, "unidad": "mm"})
+
+        return {
+            "modo_clima": modo,
+            "modo_clima_label": "Última observación del IDEAM" if es_ideam else "Escenario hipotético",
+            "es_ideam": es_ideam,
+            "es_hipotetico": not es_ideam,
+            "escenario_aplicado": esc,
+            "escenario_aplicado_label": esc_label,
+            "estacion": estacion,
+            "fecha_display": fecha_display,
+            "periodo": periodo,
+            "es_de_hoy": es_de_hoy,
+            "es_observacion_unica": self.basada_en_una_observacion,
+            "variables": variables,
+            "regla_clasificacion": regla,
+            "archivo_origen": archivo,
+            "observacion_id": snap.get("observacion_ideam_id") or self.observacion_ideam_id,
+        }
+
     def __str__(self) -> str:
-        return f"Simulación #{self.id} · {self.fraccion.lote.codigo} ({self.clima.get_escenario_display()})"
+        return f"Simulación #{self.id} · {self.fraccion.lote.codigo} ({self.get_escenario_aplicado_display()})"
 
 
 class ResultadoSimulacion(models.Model):

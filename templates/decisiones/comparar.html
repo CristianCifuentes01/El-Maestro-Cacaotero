@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% block title %}4 · Comparación Lado a Lado — Simulación #{{ simulacion.id }}{% endblock %}
 {% block content %}
+{% with clima_info=simulacion.resumen_clima_congelado %}
 <div class="flex flex-col w-full gap-space-lg">
-  <!-- Encabezado de Balance de Materia Común + Switch Rápido de Clima (Sol Favorable vs Lluvioso) -->
+  <!-- Encabezado de Balance de Materia Común + Exploración rápida de escenarios hipotéticos -->
   <section class="w-full">
     <div class="bg-surface-container-lowest rounded-xl px-space-lg py-space-md shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-space-md border border-outline-variant/40">
       <div class="flex items-center gap-space-sm flex-wrap">
@@ -29,33 +30,84 @@
         </span>
       </div>
 
-      <!-- Botones rápidos para observar el cambio de preferencia económica Sol vs Lluvia (Sección 4) -->
-      <div class="flex items-center gap-2 self-stretch lg:self-auto">
+      <!-- Botones explícitos para explorar escenarios hipotéticos -->
+      <div class="flex items-center gap-2 flex-wrap self-stretch lg:self-auto">
+        <span class="font-label-code text-[10px] uppercase text-on-surface-variant">Probar hipotético:</span>
         <form method="post" action="{% url 'decisiones:simular' fraccion.id %}" class="inline">
           {% csrf_token %}
           <input type="hidden" name="patio_id" value="{{ simulacion.equipo_patio_id }}">
           <input type="hidden" name="secador_id" value="{{ simulacion.equipo_secador_id }}">
-          <input type="hidden" name="escenario_climatico" value="favorable">
+          <input type="hidden" name="modo_clima" value="PREDEFINIDO">
+          <input type="hidden" name="escenario_predefinido" value="favorable">
           <button type="submit"
-                  class="px-2.5 py-1 rounded font-label-code text-[11px] font-bold transition-all {% if simulacion.clima.escenario == 'favorable' %}bg-secondary text-on-secondary shadow-sm{% else %}bg-surface-container text-on-surface hover:bg-surface-container-high{% endif %}">
-            ☀ Sol Favorable
+                  class="px-2.5 py-1 rounded font-label-code text-[11px] font-bold transition-all {% if clima_info.es_hipotetico and clima_info.escenario_aplicado == 'favorable' %}bg-secondary text-on-secondary shadow-sm{% else %}bg-surface-container text-on-surface hover:bg-surface-container-high{% endif %}">
+            ☀ Soleado
           </button>
         </form>
         <form method="post" action="{% url 'decisiones:simular' fraccion.id %}" class="inline">
           {% csrf_token %}
           <input type="hidden" name="patio_id" value="{{ simulacion.equipo_patio_id }}">
           <input type="hidden" name="secador_id" value="{{ simulacion.equipo_secador_id }}">
-          <input type="hidden" name="escenario_climatico" value="lluvioso">
+          <input type="hidden" name="modo_clima" value="PREDEFINIDO">
+          <input type="hidden" name="escenario_predefinido" value="lluvioso">
           <button type="submit"
-                  class="px-2.5 py-1 rounded font-label-code text-[11px] font-bold transition-all {% if simulacion.clima.escenario == 'lluvioso' %}bg-primary-container text-on-primary shadow-sm{% else %}bg-surface-container text-on-surface hover:bg-surface-container-high{% endif %}">
-            🌧 Escenario Lluvioso
+                  class="px-2.5 py-1 rounded font-label-code text-[11px] font-bold transition-all {% if clima_info.es_hipotetico and clima_info.escenario_aplicado == 'lluvioso' %}bg-primary-container text-on-primary shadow-sm{% else %}bg-surface-container text-on-surface hover:bg-surface-container-high{% endif %}">
+            🌧 Nublado / Lluvioso
           </button>
         </form>
       </div>
     </div>
   </section>
 
-  <!-- Advertencias Globales o Supresión de Comparación de Costo Total (RF-07) -->
+  <!-- Contexto Climático Congelado utilizado en esta Simulación -->
+  <section class="w-full">
+    <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm border border-outline-variant/30 flex flex-col gap-space-sm">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="px-2.5 py-0.5 rounded font-label-caps text-[10px] uppercase font-bold {% if clima_info.es_ideam %}bg-secondary-container text-on-secondary-container{% else %}bg-tertiary-fixed text-on-tertiary-fixed{% endif %}">
+            {{ clima_info.modo_clima_label }}
+          </span>
+          <span class="font-title-sm text-body-sm font-bold text-primary">
+            Escenario aplicado al cálculo: {{ clima_info.escenario_aplicado_label }}
+          </span>
+        </div>
+        {% if clima_info.es_ideam and clima_info.fecha_display %}
+          <span class="font-label-code text-[11px] font-bold text-on-surface-variant">
+            {{ clima_info.fecha_display }}
+          </span>
+        {% endif %}
+      </div>
+
+      {% if clima_info.es_ideam %}
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-space-sm pt-1 border-t border-outline-variant/20 text-[12px]">
+        <div class="md:col-span-7 flex flex-wrap items-center gap-x-4 gap-y-1 font-label-code text-on-surface">
+          <span><strong class="text-on-surface-variant">Estación:</strong> {{ clima_info.estacion }}</span>
+          {% if clima_info.periodo %}
+            <span><strong class="text-on-surface-variant">Periodo:</strong> {{ clima_info.periodo }}</span>
+          {% endif %}
+          {% for v in clima_info.variables %}
+            <span class="bg-surface-container-low px-2 py-0.5 rounded">{{ v.nombre }}: <strong class="text-primary">{{ v.valor }} {{ v.unidad }}</strong></span>
+          {% endfor %}
+        </div>
+        <div class="md:col-span-5 font-body-sm text-on-surface-variant">
+          <strong class="text-primary">Clasificación:</strong> {{ clima_info.regla_clasificacion }}
+        </div>
+      </div>
+      {% else %}
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-outline-variant/20 font-label-code text-[11px] text-on-surface-variant">
+        <span>
+          <strong class="text-primary">Supuestos del escenario hipotético:</strong>
+          {% for v in clima_info.variables %}
+            {{ v.nombre }}: {{ v.valor }} {{ v.unidad }}{% if not forloop.last %} · {% endif %}
+          {% endfor %}
+        </span>
+        <span>Valores de referencia hipotéticos (no corresponden a una medición del IDEAM)</span>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Advertencias Globales o Supresión de Comparación de Costo Total -->
   {% if not simulacion.comparacion_costo_posible or simulacion.advertencias_globales %}
   <section class="w-full">
     <div class="p-space-md rounded-xl bg-tertiary-fixed text-on-tertiary-fixed border border-on-tertiary-container/30 flex items-start gap-space-sm">
@@ -77,7 +129,6 @@
     <!-- Columna 1: Secado al Sol -->
     <div class="bg-surface-container-lowest rounded-xl shadow-md p-space-lg flex flex-col justify-between border-2 {% if simulacion.alternativa_mas_economica == 'sol' %}border-secondary{% else %}border-outline-variant/30{% endif %} transition-all">
       <div class="flex flex-col gap-space-md mb-space-lg">
-        <!-- Chips de recomendación -->
         <div class="flex items-center justify-between gap-space-sm flex-wrap">
           <div class="flex items-center gap-1.5 flex-wrap">
             {% if simulacion.comparacion_costo_posible and simulacion.alternativa_mas_economica == 'sol' %}
@@ -91,7 +142,7 @@
               </span>
             {% endif %}
           </div>
-          <span class="font-label-code text-label-code text-on-surface-variant">Vía Solar Pasiva · {{ simulacion.clima.get_escenario_display }}</span>
+          <span class="font-label-code text-label-code text-on-surface-variant">Vía Solar Pasiva · {{ clima_info.escenario_aplicado_label }}</span>
         </div>
 
         <div>
@@ -130,9 +181,16 @@
             <span class="text-on-surface-variant">Jornadas equivalentes</span>
             <span class="font-label-code font-bold text-primary tabular-nums">{{ sol.jornadas_equivalentes|floatformat:3 }} jornadas</span>
           </div>
-          <div class="flex items-center justify-between py-1.5 border-b border-outline-variant/20">
-            <span class="text-on-surface-variant">Duración calendario (Jornadas iniciadas)</span>
-            <span class="font-label-code font-bold text-primary tabular-nums">Finaliza en la {{ sol.dias_calendario }}ª jornada ({{ sol.dias_calendario }} días)</span>
+          <div class="py-1.5 border-b border-outline-variant/20">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-on-surface-variant">Duración calendario (Jornadas iniciadas)</span>
+              <span class="font-label-code font-bold text-primary tabular-nums">Finaliza en la {{ sol.dias_calendario }}ª jornada ({{ sol.dias_calendario }} día{{ sol.dias_calendario|pluralize }})</span>
+            </div>
+            {% if simulacion.basada_en_una_observacion and sol.dias_calendario > 1 %}
+            <div class="mt-1 font-label-code text-[11px] text-on-tertiary-fixed bg-tertiary-fixed/70 px-2 py-0.5 rounded inline-block">
+              Duración estimada si se mantienen estas condiciones
+            </div>
+            {% endif %}
           </div>
           <div class="flex items-center justify-between py-1.5 border-b border-outline-variant/20">
             <span class="text-on-surface-variant">Energía eléctrica</span>
@@ -163,7 +221,6 @@
     <!-- Columna 2: Secado Mecánico -->
     <div class="bg-surface-container-lowest rounded-xl shadow-md p-space-lg flex flex-col justify-between border-2 {% if simulacion.alternativa_mas_economica == 'mecanico' %}border-secondary{% else %}border-primary-container/30{% endif %} transition-all">
       <div class="flex flex-col gap-space-md mb-space-lg">
-        <!-- Chips de recomendación -->
         <div class="flex items-center justify-between gap-space-sm flex-wrap">
           <div class="flex items-center gap-1.5 flex-wrap">
             {% if simulacion.alternativa_mas_rapida == 'mecanico' %}
@@ -220,9 +277,16 @@
             <span class="text-on-surface-variant">Tiempo activo de operación</span>
             <span class="font-label-code font-bold text-tertiary-container tabular-nums">{{ mecanico.duracion_horas_activas|floatformat:3 }} h de operación continua</span>
           </div>
-          <div class="flex items-center justify-between py-1.5 border-b border-outline-variant/20">
-            <span class="text-on-surface-variant">Duración calendario</span>
-            <span class="font-label-code font-bold text-primary tabular-nums">{{ mecanico.dias_calendario }} día{{ mecanico.dias_calendario|pluralize }} ({{ mecanico.duracion_horas_activas|floatformat:2 }} h)</span>
+          <div class="py-1.5 border-b border-outline-variant/20">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-on-surface-variant">Duración calendario</span>
+              <span class="font-label-code font-bold text-primary tabular-nums">{{ mecanico.dias_calendario }} día{{ mecanico.dias_calendario|pluralize }} ({{ mecanico.duracion_horas_activas|floatformat:2 }} h)</span>
+            </div>
+            {% if simulacion.basada_en_una_observacion and mecanico.dias_calendario > 1 %}
+            <div class="mt-1 font-label-code text-[11px] text-on-tertiary-fixed bg-tertiary-fixed/70 px-2 py-0.5 rounded inline-block">
+              Duración estimada si se mantienen estas condiciones
+            </div>
+            {% endif %}
           </div>
           <div class="flex items-center justify-between py-1.5 border-b border-outline-variant/20">
             <span class="text-on-surface-variant">Energía eléctrica ({{ simulacion.equipo_secador.potencia_kw|default:"Sin potencia" }} kW)</span>
@@ -271,4 +335,5 @@
     </div>
   </section>
 </div>
+{% endwith %}
 {% endblock %}

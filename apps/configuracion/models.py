@@ -233,27 +233,40 @@ class Tarifa(models.Model):
 
 
 class EscenarioClimaTipo(models.TextChoices):
-    FAVORABLE = "favorable", "Día Soleado (Favorable)"
-    LLUVIOSO = "lluvioso", "Día Nublado / Lluvioso"
+    FAVORABLE = "favorable", "Soleado"
+    LLUVIOSO = "lluvioso", "Nublado / Lluvioso"
 
 
 class OrigenClimaTipo(models.TextChoices):
-    IDEAM_CSV = "IDEAM_CSV", "Portal DHIME del IDEAM (CSV)"
+    IDEAM_CSV = "IDEAM_CSV", "Observación IDEAM (CSV)"
+    PREDEFINIDO = "PREDEFINIDO", "Escenario hipotético"
     MANUAL = "MANUAL", "Escenario Manual Declarado"
 
 
 class InstantaneaClima(models.Model):
     """
-    Instantánea climática importada por CSV del IDEAM o declarada manualmente (RF-05).
+    Instantánea climática importada por CSV del IDEAM, escenario hipotético predefinido o registro manual.
     """
     planta = models.ForeignKey(Planta, on_delete=models.PROTECT, related_name="instantaneas_clima")
     origen = models.CharField("Origen de datos", max_length=20, choices=OrigenClimaTipo.choices, default=OrigenClimaTipo.IDEAM_CSV)
-    estacion = models.CharField("Estación meteorológica", max_length=140, default="IDEAM - Tumaco Aeropuerto La Florida [52055010]")
-    escenario = models.CharField("Escenario climático", max_length=20, choices=EscenarioClimaTipo.choices, default=EscenarioClimaTipo.FAVORABLE)
-    periodo_referencia = models.CharField("Periodo / Fecha de observación", max_length=120, default="Noviembre 2026 · Horario Diurno")
+    estacion = models.CharField("Estación meteorológica", max_length=140, blank=True, default="")
+    escenario = models.CharField(
+        "Escenario climático",
+        max_length=20,
+        choices=EscenarioClimaTipo.choices,
+        blank=True,
+        default="",
+    )
+    fecha_medicion = models.DateTimeField(
+        "Fecha de medición (UTC)",
+        null=True,
+        blank=True,
+        db_index=True,
+    )
+    periodo_referencia = models.CharField("Periodo / Fecha de observación", max_length=140, blank=True, default="")
     zona_horaria = models.CharField("Zona horaria de origen", max_length=48, default="America/Bogota")
     resolucion = models.CharField("Resolución temporal", max_length=48, default="Horaria (1h)")
-    archivo_origen = models.CharField("Archivo o referencia de origen", max_length=200, default="dhime_tumaco_2026.csv")
+    archivo_origen = models.CharField("Archivo o referencia de origen", max_length=200, blank=True, default="")
 
     temperatura_media_c = models.DecimalField(
         "Temperatura media (°C)",
@@ -261,7 +274,6 @@ class InstantaneaClima(models.Model):
         decimal_places=2,
         null=True,
         blank=True,
-        default=Decimal("28.40"),
     )
     humedad_relativa_pct = models.DecimalField(
         "Humedad relativa media (%)",
@@ -269,7 +281,6 @@ class InstantaneaClima(models.Model):
         decimal_places=2,
         null=True,
         blank=True,
-        default=Decimal("82.00"),
     )
     precipitacion_mm = models.DecimalField(
         "Precipitación acumulada (mm)",
@@ -277,7 +288,6 @@ class InstantaneaClima(models.Model):
         decimal_places=2,
         null=True,
         blank=True,
-        default=Decimal("0.00"),
     )
     radiacion_kwh_m2 = models.DecimalField(
         "Radiación solar estimada (kWh/m²)",
@@ -285,16 +295,17 @@ class InstantaneaClima(models.Model):
         decimal_places=2,
         null=True,
         blank=True,
-        default=Decimal("4.80"),
     )
 
+    es_observacion_unica = models.BooleanField("Basada en una sola observación o jornada", default=True)
+    regla_clasificacion = models.CharField("Regla o procedencia de clasificación", max_length=240, blank=True, default="")
     registro_incompleto = models.BooleanField("Registro con variables faltantes", default=False)
     variables_faltantes = models.JSONField("Variables faltantes o vacíos", default=list, blank=True)
     observaciones_raw = models.JSONField("Serie de observaciones validadas", default=list, blank=True)
     fundamento_operador = models.TextField(
-        "Fundamento del escenario",
+        "Observación / Nota",
         blank=True,
-        default="Observación validada en estación representativa de Tumaco.",
+        default="",
     )
     activa = models.BooleanField("Instantánea activa por defecto", default=True)
     creado_en = models.DateTimeField("Fecha de consulta/registro (UTC)", auto_now_add=True)
@@ -309,7 +320,8 @@ class InstantaneaClima(models.Model):
     class Meta:
         verbose_name = "Instantánea Climática"
         verbose_name_plural = "Instantáneas Climáticas"
-        ordering = ["-creado_en", "-id"]
+        ordering = ["-fecha_medicion", "-creado_en", "-id"]
 
     def __str__(self) -> str:
-        return f"{self.get_escenario_display()} · {self.estacion} ({self.get_origen_display()})"
+        esc = self.get_escenario_display() if self.escenario else "Sin clasificar"
+        return f"{esc} · {self.estacion or 'Escenario hipotético'} ({self.get_origen_display()})"

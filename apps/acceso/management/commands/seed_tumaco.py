@@ -2,7 +2,9 @@
 from decimal import Decimal
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.utils import timezone
 from apps.acceso.models import Planta, RolUsuario, Usuario
+from apps.configuracion.adaptadores.ideam_csv import TZ_COLOMBIA, clasificar_por_regla_proyecto
 from apps.configuracion.models import (
     EquipoSecado,
     EscenarioClimaTipo,
@@ -184,38 +186,74 @@ class Command(BaseCommand):
                 "creado_por": usuarios["admin_tumaco"],
             },
         )
-        InstantaneaClima.objects.get_or_create(
-            planta=planta_arauca,
-            estacion="IDEAM - Saravena Aeropuerto [37015010]",
-            escenario=EscenarioClimaTipo.FAVORABLE,
-            activa=True,
-            defaults={
-                "origen": OrigenClimaTipo.IDEAM_CSV,
-                "temperatura_media_c": Decimal("29.10"),
-                "humedad_relativa_pct": Decimal("76.00"),
-                "precipitacion_mm": Decimal("0.00"),
-                "radiacion_kwh_m2": Decimal("5.00"),
-                "fundamento_operador": "Estación representativa IDEAM Arauca.",
-                "creado_por": usuarios["admin_tumaco"],
-            },
+        ahora_col = timezone.now().astimezone(TZ_COLOMBIA)
+        fecha_med_hoy = ahora_col.replace(hour=11, minute=0, second=0, microsecond=0)
+        clasif_arauca = clasificar_por_regla_proyecto(
+            precipitacion_mm=Decimal("0.00"),
+            humedad_relativa_pct=Decimal("76.00"),
         )
+        clima_arauca = (
+            InstantaneaClima.objects.filter(
+                planta=planta_arauca,
+                origen=OrigenClimaTipo.IDEAM_CSV,
+                fecha_medicion__isnull=False,
+            )
+            .order_by("-fecha_medicion")
+            .first()
+        )
+        if clima_arauca is None:
+            InstantaneaClima.objects.create(
+                planta=planta_arauca,
+                estacion="IDEAM - Saravena Aeropuerto [37015010]",
+                origen=OrigenClimaTipo.IDEAM_CSV,
+                escenario=EscenarioClimaTipo.FAVORABLE,
+                fecha_medicion=fecha_med_hoy,
+                periodo_referencia=f"{fecha_med_hoy:%d/%m/%Y} (08:00 – 11:00 COT)",
+                archivo_origen="dhime_arauca_inicial.csv",
+                temperatura_media_c=Decimal("29.10"),
+                humedad_relativa_pct=Decimal("76.00"),
+                precipitacion_mm=Decimal("0.00"),
+                radiacion_kwh_m2=None,
+                es_observacion_unica=True,
+                regla_clasificacion=clasif_arauca.regla_aplicada,
+                fundamento_operador="",
+                activa=True,
+                creado_por=usuarios["admin_tumaco"],
+            )
 
         # 6. Instantánea Climática IDEAM por defecto en Tumaco
-        clima_tumaco, _ = InstantaneaClima.objects.get_or_create(
-            planta=planta_tumaco,
-            estacion="IDEAM - Tumaco Aeropuerto La Florida [52055010]",
-            escenario=EscenarioClimaTipo.FAVORABLE,
-            activa=True,
-            defaults={
-                "origen": OrigenClimaTipo.IDEAM_CSV,
-                "temperatura_media_c": Decimal("28.40"),
-                "humedad_relativa_pct": Decimal("82.00"),
-                "precipitacion_mm": Decimal("0.00"),
-                "radiacion_kwh_m2": Decimal("4.80"),
-                "fundamento_operador": "Estación representativa IDEAM Tumaco (Sección 4).",
-                "creado_por": usuarios["admin_tumaco"],
-            },
+        clasif_tumaco = clasificar_por_regla_proyecto(
+            precipitacion_mm=Decimal("0.00"),
+            humedad_relativa_pct=Decimal("82.00"),
         )
+        clima_tumaco = (
+            InstantaneaClima.objects.filter(
+                planta=planta_tumaco,
+                origen=OrigenClimaTipo.IDEAM_CSV,
+                fecha_medicion__isnull=False,
+            )
+            .order_by("-fecha_medicion")
+            .first()
+        )
+        if clima_tumaco is None:
+            clima_tumaco = InstantaneaClima.objects.create(
+                planta=planta_tumaco,
+                estacion="IDEAM - Tumaco Aeropuerto La Florida [52055010]",
+                origen=OrigenClimaTipo.IDEAM_CSV,
+                escenario=EscenarioClimaTipo.FAVORABLE,
+                fecha_medicion=fecha_med_hoy,
+                periodo_referencia=f"{fecha_med_hoy:%d/%m/%Y} (08:00 – 11:00 COT)",
+                archivo_origen="dhime_tumaco_inicial.csv",
+                temperatura_media_c=Decimal("28.40"),
+                humedad_relativa_pct=Decimal("82.00"),
+                precipitacion_mm=Decimal("0.00"),
+                radiacion_kwh_m2=None,
+                es_observacion_unica=True,
+                regla_clasificacion=clasif_tumaco.regla_aplicada,
+                fundamento_operador="",
+                activa=True,
+                creado_por=usuarios["admin_tumaco"],
+            )
 
         # 6. Crear Lotes de Demostración en Tumaco si no existen
         operador = usuarios["operador_tumaco"]

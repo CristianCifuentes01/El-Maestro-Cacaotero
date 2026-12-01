@@ -1,6 +1,13 @@
 """Formularios para configurar simulación, confirmar decisión, rectificar y filtrar historial."""
 from django import forms
-from apps.configuracion.models import EquipoSecado, EscenarioClimaTipo
+from apps.configuracion.models import (
+    EquipoSecado,
+    EscenarioClimaTipo,
+    InstantaneaClima,
+    OrigenClimaTipo,
+)
+from apps.configuracion.selectors import evaluar_observacion_ideam
+from .models import ModoClimaSimulacion
 
 
 class EjecutarSimulacionForm(forms.Form):
@@ -12,28 +19,32 @@ class EjecutarSimulacionForm(forms.Form):
         label="Configuración de secador mecánico",
         queryset=EquipoSecado.objects.none(),
     )
-    escenario_climatico = forms.ChoiceField(
-        label="Escenario climático",
+    modo_clima = forms.ChoiceField(
+        label="¿Qué clima quieres usar para esta simulación?",
+        choices=[
+            (ModoClimaSimulacion.PREDEFINIDO, "Probar un escenario predefinido"),
+            (ModoClimaSimulacion.IDEAM, "Usar la última observación disponible del IDEAM"),
+        ],
+        initial=ModoClimaSimulacion.PREDEFINIDO,
+    )
+    escenario_predefinido = forms.ChoiceField(
+        label="Escenario predefinido (hipotético)",
         choices=EscenarioClimaTipo.choices,
         initial=EscenarioClimaTipo.FAVORABLE,
-    )
-    modo_clima = forms.ChoiceField(
-        label="Fuente climática",
-        choices=[
-            ("ESTACION", "Instantánea IDEAM Activa de Planta"),
-            ("MANUAL", "Declarar Escenario Manual en esta Ejecución"),
-        ],
-        initial="ESTACION",
         required=False,
     )
-    fundamento_clima = forms.CharField(
-        label="Fundamento del escenario climático",
+    observacion_ideam_id = forms.IntegerField(
         required=False,
-        max_length=250,
+        widget=forms.HiddenInput(),
+    )
+    confirmar_observacion_anterior = forms.BooleanField(
+        label="Confirmar uso de observación anterior",
+        required=False,
     )
 
-    def __init__(self, *args, patios_qs=None, secadores_qs=None, **kwargs):
+    def __init__(self, *args, patios_qs=None, secadores_qs=None, planta=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.planta = planta
         if patios_qs is not None:
             self.fields["patio_id"].queryset = patios_qs
             if patios_qs.exists():
@@ -42,6 +53,65 @@ class EjecutarSimulacionForm(forms.Form):
             self.fields["secador_id"].queryset = secadores_qs
             if secadores_qs.exists():
                 self.fields["secador_id"].initial = secadores_qs.first()
+
+    def clean(self):
+        cleaned = super().clean()
+        modo = cleaned.get("modo_clima")
+
+        if modo == ModoClimaSimulacion.PREDEFINIDO:
+            esc = cleaned.get("escenario_predefinido")
+            if esc not in (EscenarioClimaTipo.FAVORABLE, EscenarioClimaTipo.LLUVIOSO):
+                self.add_error(
+                    "escenario_predefinido",
+                    "Selecciona «Soleado» o «Nublado / Lluvioso» para el escenario predefinido.",
+                )
+            cleaned["observacion_ideam_obj"] = None
+            cleaned["evaluacion_ideam"] = None
+
+        elif modo == ModoClimaSimulacion.IDEAM:
+            obs_id = cleaned.get("observacion_ideam_id")
+            if not obs_id:
+                raise forms.ValidationError(
+                    "No hay una observación del IDEAM disponible para esta simulación. "
+                    "Importa un CSV en «Parámetros & Clima» o cambia explícitamente a «Probar un escenario predefinido»."
+                )
+
+            qs = InstantaneaClima.objects.filter(
+                pk=obs_id,
+                origen=OrigenClimaTipo.IDEAM_CSV,
+            )
+            if self.planta is not None:
+                qs = qs.filter(planta=self.planta)
+
+            obs = qs.first()
+            if obs is None:
+                raise forms.ValidationError(
+                    "La observación del IDEAM seleccionada no corresponde a esta planta o no es válida."
+                )
+
+            eval_obs = evaluar_observacion_ideam(obs)
+            if not eval_obs["utilizable"]:
+                raise forms.ValidationError(
+                    f"{eval_obs['motivo_no_utilizable']} "
+                    "Si deseas continuar ahora, cambia explícitamente a «Probar un escenario predefinido»."
+                )
+
+            if not eval_obs["es_de_hoy"] and not cleaned.get("confirmar_observacion_anterior"):
+                fecha_txt = (
+                    f"{eval_obs['fecha_medicion_local']:%d/%m/%Y %H:%M} COT"
+                    if eval_obs["fecha_medicion_local"]
+                    else "una fecha anterior"
+                )
+                self.add_error(
+                    "confirmar_observacion_anterior",
+                    f"La última observación del IDEAM corresponde a {fecha_txt} (anterior a hoy). "
+                    "Marca la confirmación si deseas usarla o cambia a «Probar un escenario predefinido».",
+                )
+
+            cleaned["observacion_ideam_obj"] = obs
+            cleaned["evaluacion_ideam"] = eval_obs
+
+        return cleaned
 
 
 class ConfirmarDecisionForm(forms.Form):

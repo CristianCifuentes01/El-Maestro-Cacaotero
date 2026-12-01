@@ -13,7 +13,7 @@
         Configuración de Equipos, Clima y Tarifa Vigente
       </h1>
       <p class="font-body-md text-body-md text-on-surface-variant mt-1">
-        Seleccione la configuración de patio solar, secador mecánico y escenario climático para ejecutar ambas alternativas con la misma revisión del lote y la misma humedad objetivo.
+        Seleccione la configuración de patio solar, secador mecánico y el clima a utilizar para comparar ambas alternativas sobre la misma masa y humedad objetivo.
       </p>
     </div>
 
@@ -36,13 +36,14 @@
     </div>
   </div>
 
-  <form method="post" action="{% url 'decisiones:simular' fraccion.id %}" data-prevent-double-submit="true" class="flex flex-col gap-space-lg">
+  <form method="post" action="{% url 'decisiones:simular' fraccion.id %}" id="form-simulacion" data-prevent-double-submit="true" class="flex flex-col gap-space-lg">
     {% csrf_token %}
+    <input type="hidden" name="observacion_ideam_id" id="id_observacion_ideam_id" value="{{ eval_ideam.observacion.id|default:'' }}">
 
     {% if form.errors %}
-    <div class="p-space-md rounded-xl bg-error-container text-on-error-container border border-error/40 font-body-sm text-body-sm">
-      <strong class="block font-bold mb-1">No se pudo ejecutar la simulación. Verifique los siguientes campos:</strong>
-      <ul class="list-disc list-inside">
+    <div class="p-space-md rounded-xl bg-error-container text-on-error-container border border-error/40 font-body-sm text-body-sm" role="alert">
+      <strong class="block font-bold mb-1">No se pudo ejecutar la simulación:</strong>
+      <ul class="list-disc list-inside space-y-0.5">
         {% for field in form %}
           {% for error in field.errors %}
             <li><strong>{{ field.label }}:</strong> {{ error }}</li>
@@ -67,7 +68,7 @@
               </div>
               <div>
                 <span class="font-label-caps text-label-caps uppercase text-on-surface-variant block">Alternativa 01 · Natural</span>
-                <h3 class="font-headline-md text-headline-md text-primary font-bold">Patio de Secado al Sol</h3>
+                <h2 class="font-headline-md text-headline-md text-primary font-bold">Patio de Secado al Sol</h2>
                 <span class="font-body-sm text-body-sm text-on-surface-variant">Marquesina solar pasiva natural</span>
               </div>
             </div>
@@ -81,11 +82,7 @@
             <select id="id_patio_id" name="patio_id"
                     class="w-full px-3 py-2.5 rounded-lg bg-surface-container-low border border-outline-variant/50 font-label-code text-body-sm font-semibold text-primary">
               {% for p in patios %}
-                <option value="{{ p.id }}"
-                        data-fav="{{ p.tasa_sol_favorable_kg_jornada }}"
-                        data-lluv="{{ p.tasa_sol_lluvioso_kg_jornada }}"
-                        data-cap="{{ p.capacidad_max_kg }}"
-                        data-mod="{{ p.horas_trabajo_por_jornada }}">
+                <option value="{{ p.id }}" {% if form.patio_id.value|stringformat:"s" == p.id|stringformat:"s" %}selected{% endif %}>
                   {{ p.nombre }} ({{ p.codigo }} · v{{ p.version }} · Cap: {{ p.capacidad_max_kg }} kg)
                 </option>
               {% endfor %}
@@ -97,11 +94,11 @@
         {% if p %}
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-space-sm pt-space-sm border-t border-outline-variant/20 font-label-code">
           <div class="bg-surface-container-low p-space-sm rounded-lg">
-            <span class="font-label-caps text-[10px] text-on-surface-variant block uppercase">Tasa Sol Favorable</span>
+            <span class="font-label-caps text-[10px] text-on-surface-variant block uppercase">Tasa Soleado</span>
             <span class="font-metric-value text-body-md text-primary font-bold tabular-nums">{{ p.tasa_sol_favorable_kg_jornada|floatformat:2 }} kg/jornada</span>
           </div>
           <div class="bg-surface-container-low p-space-sm rounded-lg">
-            <span class="font-label-caps text-[10px] text-on-surface-variant block uppercase">Tasa Sol Lluvioso</span>
+            <span class="font-label-caps text-[10px] text-on-surface-variant block uppercase">Tasa Lluvioso</span>
             <span class="font-metric-value text-body-md text-primary font-bold tabular-nums">{{ p.tasa_sol_lluvioso_kg_jornada|floatformat:2 }} kg/jornada</span>
           </div>
           <div class="bg-surface-container-low p-space-sm rounded-lg col-span-2 sm:col-span-1">
@@ -123,7 +120,7 @@
               </div>
               <div>
                 <span class="font-label-caps text-label-caps uppercase text-on-surface-variant block">Alternativa 02 · Forzado</span>
-                <h3 class="font-headline-md text-headline-md text-primary font-bold">Secador Mecánico</h3>
+                <h2 class="font-headline-md text-headline-md text-primary font-bold">Secador Mecánico</h2>
                 <span class="font-body-sm text-body-sm text-on-surface-variant">Aire caliente asistido con control térmico</span>
               </div>
             </div>
@@ -138,6 +135,7 @@
                     class="w-full px-3 py-2.5 rounded-lg bg-surface-container-low border border-outline-variant/50 font-label-code text-body-sm font-semibold text-primary">
               {% for s in secadores %}
                 <option value="{{ s.id }}"
+                        {% if form.secador_id.value|stringformat:"s" == s.id|stringformat:"s" %}selected{% endif %}
                         data-tasa="{{ s.tasa_mecanico_kg_h|floatformat:2 }} kg/h"
                         data-pot="{% if s.potencia_kw != None %}{{ s.potencia_kw|floatformat:1 }} kW{% else %}Indeterminada{% endif %}"
                         data-atencion="{{ s.horas_atencion_fijas }} h / tanda">
@@ -171,86 +169,286 @@
       </div>
     </div>
 
-    <!-- Tarjeta de Contexto Climático (IDEAM / Manual) y Tarifa Vigente -->
-    <div class="w-full bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-outline-variant/25">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm mb-space-md">
-        <div>
-          <div class="flex items-center gap-space-xs text-on-surface-variant font-label-caps text-label-caps uppercase tracking-wider mb-1">
-            <span class="material-symbols-outlined text-[16px] text-primary">partly_cloudy_day</span>
-            Condición Climática y Fuente Meteorológica
+    <!-- Tarjeta de Pregunta Inicial de Clima -->
+    <section class="w-full bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-outline-variant/25 flex flex-col gap-space-lg">
+      <div>
+        <div class="flex items-center gap-space-xs text-on-surface-variant font-label-caps text-label-caps uppercase tracking-wider mb-1">
+          <span class="material-symbols-outlined text-[16px] text-primary">partly_cloudy_day</span>
+          Selección de Condición Climática
+        </div>
+        <h2 class="font-headline-md text-headline-md text-primary font-bold">
+          ¿Qué clima quieres usar para esta simulación?
+        </h2>
+        <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+          Elige si deseas explorar un escenario hipotético predefinido o calcular con la última observación meteorológica importada del IDEAM para esta planta.
+        </p>
+      </div>
+
+      <!-- Dos opciones principales -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-space-md" role="radiogroup" aria-label="Modo de clima para la simulación">
+        <label id="card-modo-predefinido" class="cursor-pointer block p-space-md rounded-xl border-2 transition-all bg-surface-container-low border-primary-container">
+          <div class="flex items-start gap-space-sm">
+            <input type="radio" name="modo_clima" id="radio-modo-predefinido" value="PREDEFINIDO"
+                   {% if form.modo_clima.value != 'IDEAM' %}checked{% endif %}
+                   onchange="actualizarModoClima()"
+                   class="mt-1 h-4 w-4 accent-primary">
+            <div class="flex-1">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="font-title-sm text-body-md text-primary font-bold">1. Probar un escenario predefinido</span>
+                <span class="px-2 py-0.5 rounded font-label-code text-[10px] bg-surface-container-highest text-primary font-bold uppercase">Escenario hipotético</span>
+              </div>
+              <p class="font-body-sm text-[12px] text-on-surface-variant mt-1">
+                Elige «Soleado» o «Nublado / Lluvioso» para explorar cómo cambiarían el tiempo y el costo del secado bajo supuestos de referencia.
+              </p>
+            </div>
           </div>
-          <h3 class="font-headline-md text-headline-md text-primary font-bold">Seleccione el Escenario del Clima en Tumaco</h3>
+        </label>
+
+        <label id="card-modo-ideam" class="cursor-pointer block p-space-md rounded-xl border border-outline-variant/40 hover:bg-surface-container-low transition-all bg-surface-container-lowest">
+          <div class="flex items-start gap-space-sm">
+            <input type="radio" name="modo_clima" id="radio-modo-ideam" value="IDEAM"
+                   {% if form.modo_clima.value == 'IDEAM' %}checked{% endif %}
+                   onchange="actualizarModoClima()"
+                   class="mt-1 h-4 w-4 accent-secondary">
+            <div class="flex-1">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="font-title-sm text-body-md text-primary font-bold">2. Usar la última observación disponible del IDEAM</span>
+                {% if eval_ideam.disponible and eval_ideam.utilizable %}
+                  <span class="px-2 py-0.5 rounded font-label-code text-[10px] {% if eval_ideam.es_de_hoy %}bg-secondary-container text-on-secondary-container{% else %}bg-tertiary-fixed text-on-tertiary-fixed{% endif %} font-bold">
+                    {% if eval_ideam.es_de_hoy %}Observación de hoy{% else %}{{ eval_ideam.fecha_medicion_local|date:"d/m/Y" }}{% endif %}
+                  </span>
+                {% else %}
+                  <span class="px-2 py-0.5 rounded font-label-code text-[10px] bg-error-container text-on-error-container font-bold">Sin datos utilizables</span>
+                {% endif %}
+              </div>
+              <p class="font-body-sm text-[12px] text-on-surface-variant mt-1">
+                Utiliza la medición más reciente importada por CSV para la estación de {{ planta_actual.nombre }}.
+              </p>
+            </div>
+          </div>
+        </label>
+      </div>
+
+      <!-- PANEL 1: ESCENARIO PREDEFINIDO (HIPOTÉTICO) -->
+      <div id="panel-clima-predefinido" class="flex flex-col gap-space-md pt-space-md border-t border-outline-variant/20">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="font-label-caps text-label-caps uppercase text-primary font-bold">Escenario hipotético · Selección de prueba</span>
+            <p class="font-body-sm text-[12px] text-on-surface-variant">
+              Los valores de temperatura, humedad y precipitación mostrados abajo son <strong>supuestos del escenario hipotético</strong>, no mediciones reales.
+            </p>
+          </div>
         </div>
-        {% if clima_activo %}
-        <div class="bg-surface-container-low px-space-md py-1.5 rounded-lg border border-outline-variant/30 font-label-code text-[11px]">
-          <span class="text-on-surface-variant">Fuente activa:</span>
-          <strong class="text-primary">{{ clima_activo.estacion }}</strong>
-          <span class="text-secondary font-bold">({{ clima_activo.get_origen_display }})</span>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-space-md">
+          <label id="clima-sol-card" class="cursor-pointer block bg-surface-container-low p-space-lg rounded-xl border-2 border-secondary shadow-sm transition-all">
+            <div class="flex items-start gap-space-md">
+              <input type="radio" name="escenario_predefinido" value="favorable"
+                     {% if form.escenario_predefinido.value != 'lluvioso' %}checked{% endif %}
+                     onchange="actualizarTarjetasPredefinidas()"
+                     class="mt-1 h-5 w-5 accent-secondary">
+              <div class="w-10 h-10 rounded-full bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[24px]">sunny</span>
+              </div>
+              <div class="flex-1">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <span class="font-title-sm text-body-lg text-primary font-bold">Soleado</span>
+                  <span class="px-2 py-0.5 rounded font-label-code text-[10px] bg-secondary-container text-on-secondary-container font-bold">Escenario hipotético</span>
+                </div>
+                <p class="font-body-sm text-body-sm text-on-surface-variant mt-1">
+                  Tasa solar del patio: <strong class="text-primary">{{ patios.first.tasa_sol_favorable_kg_jornada|default:"2,50"|floatformat:2 }} kg agua/jornada</strong>.
+                </p>
+                <p class="font-label-code text-[11px] text-on-surface-variant mt-1.5 bg-surface-container-lowest px-2 py-1 rounded">
+                  Supuestos del escenario: 29,00 °C · 78,00 % HR · 0,00 mm
+                </p>
+              </div>
+            </div>
+          </label>
+
+          <label id="clima-lluvia-card" class="cursor-pointer block bg-surface-container-lowest p-space-lg rounded-xl border border-outline-variant/40 hover:bg-surface-container-low transition-all">
+            <div class="flex items-start gap-space-md">
+              <input type="radio" name="escenario_predefinido" value="lluvioso"
+                     {% if form.escenario_predefinido.value == 'lluvioso' %}checked{% endif %}
+                     onchange="actualizarTarjetasPredefinidas()"
+                     class="mt-1 h-5 w-5 accent-primary">
+              <div class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center text-outline shrink-0">
+                <span class="material-symbols-outlined text-[24px]">rainy</span>
+              </div>
+              <div class="flex-1">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <span class="font-title-sm text-body-lg text-primary font-bold">Nublado / Lluvioso</span>
+                  <span class="px-2 py-0.5 rounded font-label-code text-[10px] bg-tertiary-fixed text-on-tertiary-fixed font-bold">Escenario hipotético</span>
+                </div>
+                <p class="font-body-sm text-body-sm text-on-surface-variant mt-1">
+                  Tasa solar del patio: <strong class="text-primary">{{ patios.first.tasa_sol_lluvioso_kg_jornada|default:"1,25"|floatformat:2 }} kg agua/jornada</strong>.
+                </p>
+                <p class="font-label-code text-[11px] text-on-surface-variant mt-1.5 bg-surface-container-lowest px-2 py-1 rounded">
+                  Supuestos del escenario: 25,80 °C · 92,00 % HR · 14,50 mm
+                </p>
+              </div>
+            </div>
+          </label>
         </div>
+      </div>
+
+      <!-- PANEL 2: ÚLTIMA OBSERVACIÓN DISPONIBLE DEL IDEAM (OCULTA TARJETAS MANUALES) -->
+      <div id="panel-clima-ideam" class="hidden flex flex-col gap-space-md pt-space-md border-t border-outline-variant/20">
+        {% if eval_ideam.disponible and eval_ideam.utilizable %}
+          <!-- Aviso de fecha: usa 'observación de hoy' ÚNICAMENTE si corresponde al día actual en Colombia -->
+          {% if eval_ideam.es_de_hoy %}
+          <div class="p-space-md rounded-xl bg-secondary-container/30 border border-secondary/40 flex items-center justify-between flex-wrap gap-2">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined text-secondary text-[20px]">today</span>
+              <span class="font-title-sm text-body-sm font-bold text-primary">
+                Observación de hoy ({{ eval_ideam.fecha_medicion_local|date:"d/m/Y H:i" }} COT)
+              </span>
+            </div>
+            <span class="font-label-code text-[11px] text-secondary font-semibold">Medición correspondiente al día actual en Colombia</span>
+          </div>
+          {% else %}
+          <div class="p-space-md rounded-xl bg-tertiary-fixed border border-on-tertiary-container/40 flex flex-col gap-space-sm">
+            <div class="flex items-start gap-2">
+              <span class="material-symbols-outlined text-on-tertiary-container text-[22px] shrink-0">schedule</span>
+              <div>
+                <div class="font-title-sm text-body-sm font-bold text-on-tertiary-fixed">
+                  Observación anterior — Fecha de medición: {{ eval_ideam.fecha_medicion_local|date:"d/m/Y H:i" }} COT
+                </div>
+                <p class="font-body-sm text-[12px] text-on-tertiary-fixed/90 mt-0.5">
+                  Esta medición del IDEAM no corresponde al día de hoy en Colombia. Decide explícitamente si deseas simular con esta observación anterior o cambiar a un escenario predefinido.
+                </p>
+              </div>
+            </div>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm pt-2 border-t border-on-tertiary-container/20">
+              <label class="inline-flex items-center gap-2 cursor-pointer font-title-sm text-body-sm text-on-tertiary-fixed font-semibold">
+                <input type="checkbox" id="id_confirmar_observacion_anterior" name="confirmar_observacion_anterior"
+                       {% if form.confirmar_observacion_anterior.value %}checked{% endif %}
+                       class="w-4 h-4 accent-primary">
+                <span>Sí, deseo usar esta observación del {{ eval_ideam.fecha_medicion_local|date:"d/m/Y" }} para la simulación</span>
+              </label>
+              <button type="button" onclick="cambiarAModoPredefinido()"
+                      class="px-3 py-1.5 rounded-lg bg-surface-container-lowest hover:bg-surface-container text-primary font-label-code text-[11px] font-bold border border-outline-variant/40 shrink-0">
+                Cambiar a escenario predefinido
+              </button>
+            </div>
+          </div>
+          {% endif %}
+
+          <!-- Separación explícita: Datos observados vs Escenario que el modelo aplicará -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-md">
+            <!-- Bloque A: Datos observados del IDEAM -->
+            <div class="lg:col-span-7 p-space-md rounded-xl bg-surface-container-low border border-outline-variant/30 flex flex-col gap-space-sm">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-label-caps text-label-caps uppercase text-primary font-bold">Datos observados (IDEAM CSV)</span>
+                <span class="font-label-code text-[11px] text-on-surface-variant">{{ eval_ideam.observacion.archivo_origen }}</span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 font-body-sm text-[12px]">
+                <div class="bg-surface-container-lowest p-2.5 rounded-lg">
+                  <span class="font-label-caps text-[10px] uppercase text-on-surface-variant block">Estación</span>
+                  <strong class="font-label-code text-primary">{{ eval_ideam.observacion.estacion }}</strong>
+                </div>
+                <div class="bg-surface-container-lowest p-2.5 rounded-lg">
+                  <span class="font-label-caps text-[10px] uppercase text-on-surface-variant block">Fecha / Periodo observado</span>
+                  <strong class="font-label-code text-primary">{{ eval_ideam.periodo_display }}</strong>
+                </div>
+              </div>
+
+              <div>
+                <span class="font-label-caps text-[10px] uppercase text-on-surface-variant block mb-1.5">Variables disponibles observadas</span>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {% for var in eval_ideam.variables_disponibles %}
+                  <div class="bg-surface-container-lowest p-2.5 rounded-lg border border-outline-variant/20">
+                    <span class="font-body-sm text-[11px] text-on-surface-variant block">{{ var.nombre }}</span>
+                    <span class="font-metric-value text-body-md text-primary font-bold tabular-nums">{{ var.valor }} {{ var.unidad }}</span>
+                  </div>
+                  {% endfor %}
+                </div>
+                {% if eval_ideam.variables_faltantes_nombres %}
+                <p class="font-label-code text-[11px] text-on-surface-variant mt-2">
+                  Variables no reportadas en este registro: {{ eval_ideam.variables_faltantes_nombres|join:", " }}.
+                </p>
+                {% endif %}
+              </div>
+            </div>
+
+            <!-- Bloque B: Escenario que el modelo aplicará al cálculo -->
+            <div class="lg:col-span-5 p-space-md rounded-xl bg-surface-container border border-outline-variant/40 flex flex-col justify-between gap-space-sm">
+              <div>
+                <span class="font-label-caps text-label-caps uppercase text-secondary font-bold">Escenario que el modelo aplicará al cálculo</span>
+                <div class="flex items-center gap-space-sm mt-2">
+                  <div class="w-10 h-10 rounded-full {% if eval_ideam.escenario_aplicado == 'favorable' %}bg-tertiary-fixed text-on-tertiary-fixed{% else %}bg-primary-container text-on-primary{% endif %} flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-[22px]">
+                      {% if eval_ideam.escenario_aplicado == 'favorable' %}sunny{% else %}rainy{% endif %}
+                    </span>
+                  </div>
+                  <div>
+                    <div class="font-headline-md text-primary font-bold">{{ eval_ideam.escenario_aplicado_label }}</div>
+                    <div class="font-label-code text-[11px] text-on-surface-variant">
+                      Tasa solar aplicada:
+                      <strong>
+                        {% if eval_ideam.escenario_aplicado == 'favorable' %}
+                          {{ patios.first.tasa_sol_favorable_kg_jornada|default:"2,50"|floatformat:2 }}
+                        {% else %}
+                          {{ patios.first.tasa_sol_lluvioso_kg_jornada|default:"1,25"|floatformat:2 }}
+                        {% endif %} kg agua/jornada
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="bg-surface-container-lowest p-2.5 rounded-lg border border-outline-variant/25 font-body-sm text-[12px] text-on-surface-variant">
+                <span class="font-label-caps text-[10px] uppercase text-primary font-bold block mb-0.5">Criterio de clasificación aplicado</span>
+                {{ eval_ideam.regla_clasificacion }}
+              </div>
+            </div>
+          </div>
+
+        {% else %}
+          <!-- Ausencia de datos utilizables o imposibilidad de clasificar -->
+          <div class="p-space-lg rounded-xl bg-error-container/70 text-on-error-container border border-error/30 flex flex-col gap-space-md">
+            <div class="flex items-start gap-space-sm">
+              <span class="material-symbols-outlined text-[24px] text-error shrink-0">cloud_off</span>
+              <div class="flex flex-col gap-1">
+                <h3 class="font-title-sm text-body-md font-bold text-error">
+                  No es posible ejecutar el cálculo con la observación del IDEAM
+                </h3>
+                <p class="font-body-sm text-body-sm">
+                  {{ eval_ideam.motivo_no_utilizable }}
+                </p>
+              </div>
+            </div>
+
+            {% if eval_ideam.disponible %}
+            <div class="p-space-sm rounded-lg bg-surface-container-lowest text-on-surface font-label-code text-[12px] grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div><strong>Estación:</strong> {{ eval_ideam.observacion.estacion }}</div>
+              <div><strong>Fecha / Periodo:</strong> {{ eval_ideam.periodo_display }}</div>
+              <div>
+                <strong>Variables disponibles:</strong>
+                {% if eval_ideam.variables_disponibles %}
+                  {% for v in eval_ideam.variables_disponibles %}{{ v.nombre }}: {{ v.valor }} {{ v.unidad }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                {% else %}
+                  Ninguna
+                {% endif %}
+              </div>
+              <div>
+                <strong>Faltan:</strong> {{ eval_ideam.variables_faltantes_nombres|join:", " }}
+              </div>
+            </div>
+            {% endif %}
+
+            <div class="flex flex-wrap items-center gap-space-sm pt-1">
+              <button type="button" onclick="cambiarAModoPredefinido()"
+                      class="px-4 py-2.5 rounded-lg bg-primary-container text-on-primary hover:bg-primary font-title-sm text-body-sm font-bold shadow-sm">
+                Cambiar a «Probar un escenario predefinido»
+              </button>
+              <a href="{% url 'configuracion:panel' %}"
+                 class="px-4 py-2.5 rounded-lg bg-surface-container-lowest text-primary hover:bg-surface-container font-title-sm text-body-sm font-semibold border border-outline-variant/40">
+                Importar CSV del IDEAM en Parámetros &amp; Clima →
+              </a>
+            </div>
+          </div>
         {% endif %}
-      </div>
-
-      <!-- Tarjetas de Escenario Favorable vs Lluvioso (Cambio de preferencia económica Sección 4) -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-space-md mb-space-lg">
-        <label id="clima-sol-card" class="cursor-pointer block bg-surface-container-low p-space-lg rounded-xl border-2 border-secondary shadow-sm transition-all">
-          <div class="flex items-center gap-space-md">
-            <input type="radio" name="escenario_climatico" value="favorable"
-                   {% if form.escenario_climatico.value != 'lluvioso' %}checked{% endif %}
-                   onchange="actualizarTarjetasClima()"
-                   class="h-5 w-5 accent-secondary">
-            <div class="w-10 h-10 rounded-full bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center shrink-0">
-              <span class="material-symbols-outlined text-[24px]">sunny</span>
-            </div>
-            <div class="flex-1">
-              <div class="flex items-center justify-between">
-                <span class="font-title-sm text-body-lg text-primary font-bold">Día Soleado (Escenario Favorable)</span>
-                <span class="px-2 py-0.5 rounded font-label-code text-[10px] bg-secondary-container text-on-secondary-container font-bold">2,50 kg agua/jornada</span>
-              </div>
-              <p class="font-body-sm text-body-sm text-on-surface-variant mt-1">
-                Radiación óptima &gt;4,5 kWh/m² · 29°C · En caso 100 kg: 1,946 jornadas eq. (2 jornadas iniciadas → $20.000 COP).
-              </p>
-            </div>
-          </div>
-        </label>
-
-        <label id="clima-lluvia-card" class="cursor-pointer block bg-surface-container-lowest p-space-lg rounded-xl border border-outline-variant/40 hover:bg-surface-container-low transition-all">
-          <div class="flex items-center gap-space-md">
-            <input type="radio" name="escenario_climatico" value="lluvioso"
-                   {% if form.escenario_climatico.value == 'lluvioso' %}checked{% endif %}
-                   onchange="actualizarTarjetasClima()"
-                   class="h-5 w-5 accent-secondary">
-            <div class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center text-outline shrink-0">
-              <span class="material-symbols-outlined text-[24px]">rainy</span>
-            </div>
-            <div class="flex-1">
-              <div class="flex items-center justify-between">
-                <span class="font-title-sm text-body-lg text-on-surface font-semibold">Día Nublado / Lluvioso</span>
-                <span class="px-2 py-0.5 rounded font-label-code text-[10px] bg-tertiary-fixed text-on-tertiary-fixed font-bold">1,25 kg agua/jornada</span>
-              </div>
-              <p class="font-body-sm text-body-sm text-on-surface-variant mt-1">
-                Alta humedad 92% HR · En caso 100 kg: 3,892 jornadas eq. (4 jornadas iniciadas → $40.000 COP · Cambia preferencia económica).
-              </p>
-            </div>
-          </div>
-        </label>
-      </div>
-
-      <!-- Origen climático y Fundamento -->
-      <div class="grid grid-cols-1 md:grid-cols-12 gap-space-md mb-space-md pt-space-sm border-t border-outline-variant/20">
-        <div class="md:col-span-4 flex flex-col gap-1">
-          <label for="id_modo_clima" class="font-title-sm text-body-sm text-primary font-semibold">Procedencia del escenario</label>
-          <select id="id_modo_clima" name="modo_clima"
-                  class="w-full px-3 py-2 rounded-lg bg-surface-container-low border border-outline-variant/40 font-label-code text-body-sm text-primary">
-            <option value="ESTACION">Portal DHIME IDEAM (Estación Tumaco)</option>
-            <option value="MANUAL">Escenario Manual Declarado por Operador</option>
-          </select>
-        </div>
-        <div class="md:col-span-8 flex flex-col gap-1">
-          <label for="id_fundamento_clima" class="font-title-sm text-body-sm text-primary font-semibold">Fundamento / Observación meteorológica</label>
-          <input id="id_fundamento_clima" name="fundamento_clima" type="text"
-                 value="Observación validada con estación representativa IDEAM Tumaco Aeropuerto [52055010]."
-                 class="w-full px-3 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant/40 font-body-sm text-body-sm text-primary">
-        </div>
       </div>
 
       <!-- Barra de Tarifas Vigentes Aplicadas -->
@@ -267,9 +465,9 @@
             Agua por retirar (W): <strong class="text-secondary">{{ fraccion.agua_por_retirar_kg|floatformat:4 }} kg</strong>
           </span>
         </div>
-        <span class="font-label-code text-[11px] text-on-surface-variant">Fuente: {{ tarifa.fuente|default:"Factura CEDENAR" }}</span>
+        <span class="font-label-code text-[11px] text-on-surface-variant">Fuente: {{ tarifa.fuente|default:"Tarifa vigente de planta" }}</span>
       </div>
-    </div>
+    </section>
 
     <!-- Barra Inferior de Acción -->
     <div class="flex flex-col sm:flex-row items-center justify-between gap-space-md pt-space-xs pb-space-md">
@@ -291,8 +489,39 @@
 
 {% block extra_js %}
 <script>
-  function actualizarTarjetasClima() {
-    const radioSol = document.querySelector('input[name="escenario_climatico"][value="favorable"]');
+  function actualizarModoClima() {
+    const radioPred = document.getElementById("radio-modo-predefinido");
+    const radioIdeam = document.getElementById("radio-modo-ideam");
+    const cardPred = document.getElementById("card-modo-predefinido");
+    const cardIdeam = document.getElementById("card-modo-ideam");
+    const panelPred = document.getElementById("panel-clima-predefinido");
+    const panelIdeam = document.getElementById("panel-clima-ideam");
+    if (!radioPred || !radioIdeam) return;
+
+    if (radioIdeam.checked) {
+      panelPred.classList.add("hidden");
+      panelIdeam.classList.remove("hidden");
+      cardIdeam.className = "cursor-pointer block p-space-md rounded-xl border-2 border-secondary bg-surface-container-low shadow-sm transition-all";
+      cardPred.className = "cursor-pointer block p-space-md rounded-xl border border-outline-variant/40 hover:bg-surface-container-low bg-surface-container-lowest transition-all";
+    } else {
+      panelIdeam.classList.add("hidden");
+      panelPred.classList.remove("hidden");
+      cardPred.className = "cursor-pointer block p-space-md rounded-xl border-2 border-primary-container bg-surface-container-low shadow-sm transition-all";
+      cardIdeam.className = "cursor-pointer block p-space-md rounded-xl border border-outline-variant/40 hover:bg-surface-container-low bg-surface-container-lowest transition-all";
+    }
+  }
+
+  function cambiarAModoPredefinido() {
+    const radioPred = document.getElementById("radio-modo-predefinido");
+    if (radioPred) {
+      radioPred.checked = true;
+      actualizarModoClima();
+      radioPred.focus();
+    }
+  }
+
+  function actualizarTarjetasPredefinidas() {
+    const radioSol = document.querySelector('input[name="escenario_predefinido"][value="favorable"]');
     const cardSol = document.getElementById("clima-sol-card");
     const cardLluvia = document.getElementById("clima-lluvia-card");
     if (!radioSol || !cardSol || !cardLluvia) return;
@@ -305,6 +534,7 @@
       cardSol.className = "cursor-pointer block bg-surface-container-lowest p-space-lg rounded-xl border border-outline-variant/40 hover:bg-surface-container-low transition-all";
     }
   }
+
   function actualizarResumenSecador() {
     const sel = document.getElementById("id_secador_id");
     if (!sel || !sel.selectedOptions.length) return;
@@ -316,8 +546,10 @@
     if (potEl && opt.dataset.pot) potEl.textContent = opt.dataset.pot;
     if (atEl && opt.dataset.atencion) atEl.textContent = opt.dataset.atencion;
   }
+
   document.addEventListener("DOMContentLoaded", function () {
-    actualizarTarjetasClima();
+    actualizarModoClima();
+    actualizarTarjetasPredefinidas();
     actualizarResumenSecador();
   });
 </script>

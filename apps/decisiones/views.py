@@ -8,11 +8,13 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from apps.acceso.models import RolUsuario
 from apps.acceso.permisos import obtener_planta_usuario
+from apps.configuracion.models import InstantaneaClima, OrigenClimaTipo
 from apps.configuracion.selectors import (
-    obtener_climas_planta,
+    evaluar_observacion_ideam,
     obtener_equipos_vigentes,
     obtener_parametros_vigentes,
     obtener_tarifa_vigente,
+    obtener_ultima_observacion_ideam,
 )
 from apps.recepcion.selectors import obtener_fraccion_por_planta
 from motor import (
@@ -29,7 +31,7 @@ from .forms import (
     FiltroHistorialForm,
     RectificarDecisionForm,
 )
-from .models import ResultadoSimulacion
+from .models import ModoClimaSimulacion, ResultadoSimulacion
 from .selectors import (
     buscar_historial_decisiones,
     obtener_decision_por_planta,
@@ -47,41 +49,80 @@ from .services import (
 def simular_view(request: HttpRequest, fraccion_id: int) -> HttpResponse:
     """
     Pantalla 3 · Simulación (GET y POST /fracciones/{id}/simulaciones):
-    Seleccionar configuración de patio y secador. Mostrar fuente, periodo, estado del clima y tarifa aplicable.
-    Ejecutar las dos alternativas con la misma revisión del lote y la misma humedad objetivo.
+    Pregunta inicial: «¿Qué clima quieres usar para esta simulación?»
+      1) Probar un escenario predefinido (Escenario hipotético: Soleado o Nublado/Lluvioso)
+      2) Usar la última observación disponible del IDEAM (por fecha de medición)
+    Valida en el servidor y usa exactamente la observación que el operador revisó en pantalla.
     """
     planta = obtener_planta_usuario(request.user)
     fraccion = obtener_fraccion_por_planta(fraccion_id=fraccion_id, planta=planta, usuario=request.user)
     patios, secadores = obtener_equipos_vigentes(planta)
     tarifa = obtener_tarifa_vigente(planta)
     parametros = obtener_parametros_vigentes(planta) or fraccion.parametros_evaluacion
-    clima_activo = obtener_climas_planta(planta).first()
+
+    ultima_obs_ideam = obtener_ultima_observacion_ideam(planta)
+    observacion_revisada = ultima_obs_ideam
 
     if request.method == "POST":
         if request.user.rol not in (RolUsuario.OPERADOR, RolUsuario.ADMINISTRADOR) and not request.user.is_superuser:
             raise PermissionDenied("Solo el Operador de planta o Administrador puede ejecutar simulaciones.")
 
-        form = EjecutarSimulacionForm(request.POST, patios_qs=patios, secadores_qs=secadores)
-        if form.is_valid():
-            simulacion = ejecutar_simulacion(
-                fraccion=fraccion,
+        # Conservar la referencia a la misma observación que el operador revisó en pantalla
+        obs_post_id = request.POST.get("observacion_ideam_id")
+        if obs_post_id and str(obs_post_id).isdigit():
+            obs_en_pantalla = InstantaneaClima.objects.filter(
+                pk=int(obs_post_id),
                 planta=planta,
-                actor=request.user,
-                equipo_patio=form.cleaned_data["patio_id"],
-                equipo_secador=form.cleaned_data["secador_id"],
-                escenario_climatico=form.cleaned_data["escenario_climatico"],
-                clima_base=clima_activo,
-                modo_clima=form.cleaned_data.get("modo_clima") or "ESTACION",
-                fundamento_clima=form.cleaned_data.get("fundamento_clima") or "",
-            )
-            return redirect("decisiones:comparar", simulacion_id=simulacion.id)
+                origen=OrigenClimaTipo.IDEAM_CSV,
+            ).first()
+            if obs_en_pantalla is not None:
+                observacion_revisada = obs_en_pantalla
+
+        form = EjecutarSimulacionForm(
+            request.POST,
+            patios_qs=patios,
+            secadores_qs=secadores,
+            planta=planta,
+        )
+        if form.is_valid():
+            try:
+                simulacion = ejecutar_simulacion(
+                    fraccion=fraccion,
+                    planta=planta,
+                    actor=request.user,
+                    equipo_patio=form.cleaned_data["patio_id"],
+                    equipo_secador=form.cleaned_data["secador_id"],
+                    modo_clima=form.cleaned_data["modo_clima"],
+                    escenario_predefinido=form.cleaned_data.get("escenario_predefinido"),
+                    observacion_ideam=form.cleaned_data.get("observacion_ideam_obj"),
+                    confirmar_observacion_anterior=bool(form.cleaned_data.get("confirmar_observacion_anterior")),
+                )
+                return redirect("decisiones:comparar", simulacion_id=simulacion.id)
+            except ValidationError as exc:
+                form.add_error(None, " ".join(exc.messages))
     else:
-        escenario_inicial = request.GET.get("escenario") or (clima_activo.escenario if clima_activo else "favorable")
+        modo_param = request.GET.get("modo")
+        if modo_param in (ModoClimaSimulacion.PREDEFINIDO, ModoClimaSimulacion.IDEAM):
+            modo_inicial = modo_param
+        else:
+            modo_inicial = ModoClimaSimulacion.PREDEFINIDO
+
+        escenario_inicial = request.GET.get("escenario")
+        if escenario_inicial not in ("favorable", "lluvioso"):
+            escenario_inicial = "favorable"
+
         form = EjecutarSimulacionForm(
             patios_qs=patios,
             secadores_qs=secadores,
-            initial={"escenario_climatico": escenario_inicial},
+            planta=planta,
+            initial={
+                "modo_clima": modo_inicial,
+                "escenario_predefinido": escenario_inicial,
+                "observacion_ideam_id": observacion_revisada.id if observacion_revisada else None,
+            },
         )
+
+    eval_ideam = evaluar_observacion_ideam(observacion_revisada)
 
     return render(
         request,
@@ -93,7 +134,7 @@ def simular_view(request: HttpRequest, fraccion_id: int) -> HttpResponse:
             "secadores": secadores,
             "tarifa": tarifa,
             "parametros": parametros,
-            "clima_activo": clima_activo,
+            "eval_ideam": eval_ideam,
             "paso_activo": 3,
         },
     )
@@ -189,18 +230,12 @@ def confirmar_view(request: HttpRequest, simulacion_id: int) -> HttpResponse:
             except ValidationError as exc:
                 form.add_error(None, " ".join(exc.messages))
     else:
-        motivo_sugerido = (
-            f"Selección de {resultado_provisional.get_metodo_display()} para {fraccion.lote.codigo} "
-            f"bajo escenario climático {simulacion.clima.get_escenario_display()} en estación {simulacion.clima.estacion}."
-            if resultado_provisional
-            else ""
-        )
         form = ConfirmarDecisionForm(
             initial={
                 "resultado_id": resultado_provisional.id if resultado_provisional else None,
                 "clave_idempotencia": clave_idempotencia,
                 "version_esperada": fraccion.version_concurrencia,
-                "motivo": motivo_sugerido if decision_vigente is None else "",
+                "motivo": "",
             }
         )
 

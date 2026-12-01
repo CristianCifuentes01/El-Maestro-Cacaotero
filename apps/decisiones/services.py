@@ -8,12 +8,14 @@ from apps.acceso.models import Planta, Usuario
 from apps.acceso.permisos import verificar_pertenencia_planta
 from apps.configuracion.models import (
     EquipoSecado,
+    EscenarioClimaTipo,
     InstantaneaClima,
     OrigenClimaTipo,
     Tarifa,
     VersionParametros,
 )
 from apps.configuracion.selectors import (
+    evaluar_observacion_ideam,
     obtener_parametros_vigentes,
     obtener_tarifa_vigente,
 )
@@ -27,7 +29,23 @@ from motor import (
     TarifasVigentes,
     ejecutar_simulacion_completa,
 )
-from .models import Decision, MetodoSecado, ResultadoSimulacion, Simulacion
+from .models import Decision, MetodoSecado, ModoClimaSimulacion, ResultadoSimulacion, Simulacion
+
+# Supuestos explícitos para el modo "Probar un escenario predefinido" (escenario hipotético)
+SUPUESTOS_ESCENARIO_HIPOTETICO = {
+    EscenarioClimaTipo.FAVORABLE: {
+        "temperatura_c": Decimal("29.00"),
+        "humedad_relativa_pct": Decimal("78.00"),
+        "precipitacion_mm": Decimal("0.00"),
+        "descripcion": "Escenario hipotético Soleado (supuestos de referencia: 29,00 °C, 78,00 % HR, 0,00 mm).",
+    },
+    EscenarioClimaTipo.LLUVIOSO: {
+        "temperatura_c": Decimal("25.80"),
+        "humedad_relativa_pct": Decimal("92.00"),
+        "precipitacion_mm": Decimal("14.50"),
+        "descripcion": "Escenario hipotético Nublado / Lluvioso (supuestos de referencia: 25,80 °C, 92,00 % HR, 14,50 mm).",
+    },
+}
 
 
 class ConflictoConcurrenciaError(Exception):
@@ -45,19 +63,26 @@ def ejecutar_simulacion(
     actor: Optional[Usuario],
     equipo_patio: EquipoSecado,
     equipo_secador: EquipoSecado,
-    escenario_climatico: str,
+    modo_clima: str = ModoClimaSimulacion.PREDEFINIDO,
+    escenario_predefinido: Optional[str] = None,
+    observacion_ideam: Optional[InstantaneaClima] = None,
+    confirmar_observacion_anterior: bool = False,
+    # Parámetros opcionales de compatibilidad con pruebas previas
+    escenario_climatico: Optional[str] = None,
     clima_base: Optional[InstantaneaClima] = None,
-    modo_clima: str = "ESTACION",
-    fundamento_clima: str = "",
     parametros_override: Optional[VersionParametros] = None,
     tarifa_override: Optional[Tarifa] = None,
 ) -> Simulacion:
     """
-    Congela las versiones vigentes de parámetros, tarifa, equipos y clima,
-    invoca al motor puro `motor/` y guarda Simulacion + 2 ResultadoSimulacion en una sola transacción.
+    Valida el modo climático en el servidor, congela versiones de parámetros, tarifa, equipos y
+    observación/escenario climático, invoca al motor puro `motor/` y persiste Simulacion + resultados.
     """
     if actor is not None:
         verificar_pertenencia_planta(actor, fraccion.lote.planta_id)
+
+    # Normalización de compatibilidad para llamadas heredadas con escenario_climatico
+    if modo_clima not in (ModoClimaSimulacion.PREDEFINIDO, ModoClimaSimulacion.IDEAM):
+        modo_clima = ModoClimaSimulacion.PREDEFINIDO
 
     parametros = parametros_override or obtener_parametros_vigentes(planta) or fraccion.parametros_evaluacion
     tarifa = tarifa_override or obtener_tarifa_vigente(planta)
@@ -71,32 +96,59 @@ def ejecutar_simulacion(
             vigente=True,
         )
 
-    # Resolver o crear instantánea climática para el escenario solicitado
-    if modo_clima == "MANUAL" or clima_base is None or clima_base.escenario != escenario_climatico:
-        origen = OrigenClimaTipo.MANUAL if modo_clima == "MANUAL" else OrigenClimaTipo.IDEAM_CSV
-        estacion_nombre = (
-            clima_base.estacion
-            if clima_base is not None
-            else "IDEAM - Tumaco Aeropuerto La Florida [52055010]"
-        )
+    observacion_ref: Optional[InstantaneaClima] = None
+
+    if modo_clima == ModoClimaSimulacion.IDEAM:
+        if observacion_ideam is None:
+            raise ValidationError(
+                "Debe indicar la observación del IDEAM que revisó en pantalla para simular en modo IDEAM."
+            )
+        if observacion_ideam.planta_id != planta.id or observacion_ideam.origen != OrigenClimaTipo.IDEAM_CSV:
+            raise ValidationError("La observación del IDEAM no pertenece a esta planta o no proviene de un CSV.")
+
+        eval_obs = evaluar_observacion_ideam(observacion_ideam)
+        if not eval_obs["utilizable"] or not eval_obs["escenario_aplicado"]:
+            raise ValidationError(eval_obs["motivo_no_utilizable"])
+        if not eval_obs["es_de_hoy"] and not confirmar_observacion_anterior:
+            raise ValidationError(
+                "La observación del IDEAM es anterior a hoy en Colombia; requiere confirmación explícita del operador."
+            )
+
+        clima = observacion_ideam
+        observacion_ref = observacion_ideam
+        escenario_aplicado = eval_obs["escenario_aplicado"]
+        regla_clasificacion = eval_obs["regla_clasificacion"]
+        es_observacion_unica = bool(observacion_ideam.es_observacion_unica)
+    else:
+        # Modo PREDEFINIDO (Escenario hipotético)
+        escenario_aplicado = escenario_predefinido or escenario_climatico or EscenarioClimaTipo.FAVORABLE
+        if escenario_aplicado not in (EscenarioClimaTipo.FAVORABLE, EscenarioClimaTipo.LLUVIOSO):
+            raise ValidationError("El escenario predefinido debe ser 'favorable' (Soleado) o 'lluvioso' (Nublado / Lluvioso).")
+
+        supuestos = SUPUESTOS_ESCENARIO_HIPOTETICO[escenario_aplicado]
+        regla_clasificacion = supuestos["descripcion"]
+        es_observacion_unica = False
+
         clima = InstantaneaClima.objects.create(
             planta=planta,
-            origen=origen,
-            estacion=estacion_nombre,
-            escenario=escenario_climatico,
-            periodo_referencia="Ejecución Operativa Planta Tumaco",
-            temperatura_media_c=Decimal("29.00") if escenario_climatico == "favorable" else Decimal("25.80"),
-            humedad_relativa_pct=Decimal("78.00") if escenario_climatico == "favorable" else Decimal("92.00"),
-            precipitacion_mm=Decimal("0.00") if escenario_climatico == "favorable" else Decimal("14.50"),
-            radiacion_kwh_m2=Decimal("4.80") if escenario_climatico == "favorable" else Decimal("2.20"),
-            fundamento_operador=fundamento_clima or f"Escenario {escenario_climatico} aplicado en simulación.",
+            origen=OrigenClimaTipo.PREDEFINIDO,
+            estacion="",
+            escenario=escenario_aplicado,
+            fecha_medicion=None,
+            periodo_referencia="Escenario hipotético",
+            archivo_origen="",
+            temperatura_media_c=supuestos["temperatura_c"],
+            humedad_relativa_pct=supuestos["humedad_relativa_pct"],
+            precipitacion_mm=supuestos["precipitacion_mm"],
+            radiacion_kwh_m2=None,
+            es_observacion_unica=False,
+            regla_clasificacion=regla_clasificacion,
+            fundamento_operador="",
             activa=False,
             creado_por=actor if (actor and actor.is_authenticated) else None,
         )
-    else:
-        clima = clima_base
 
-    # Construir dataclasses de entrada para el motor puro
+    # Construir dataclasses de entrada para el motor puro (tasas y fórmulas intactas)
     entrada_balance = EntradaBalance(
         masa_inicial_kg=fraccion.masa_evaluada_kg,
         humedad_inicial_pct=fraccion.humedad_inicial_pct,
@@ -126,9 +178,9 @@ def ejecutar_simulacion(
         unidad_combustible=equipo_secador.unidad_combustible,
     )
     cfg_clima = EscenarioClimatico(
-        escenario=clima.escenario,
+        escenario=escenario_aplicado,
         fuente=clima.get_origen_display(),
-        estacion=clima.estacion,
+        estacion=clima.estacion or "Escenario hipotético",
         temperatura_c=clima.temperatura_media_c,
         humedad_relativa_pct=clima.humedad_relativa_pct,
         precipitacion_mm=clima.precipitacion_mm,
@@ -160,9 +212,23 @@ def ejecutar_simulacion(
         "tarifa_electrica_cop_kwh": str(tarifa.tarifa_electrica_cop_kwh) if tarifa.tarifa_electrica_cop_kwh is not None else None,
         "costo_laboral_cop_h": str(tarifa.costo_laboral_cop_h) if tarifa.costo_laboral_cop_h is not None else None,
         "precio_combustible_cop_unidad": str(tarifa.precio_combustible_cop_unidad) if tarifa.precio_combustible_cop_unidad is not None else None,
-        "clima_escenario": clima.escenario,
+        # Datos climáticos congelados con trazabilidad completa
+        "modo_clima": modo_clima,
+        "escenario_aplicado": escenario_aplicado,
+        "es_hipotetico": modo_clima == ModoClimaSimulacion.PREDEFINIDO,
+        "es_observacion_unica": es_observacion_unica,
+        "observacion_ideam_id": observacion_ref.id if observacion_ref else None,
+        "clima_escenario": escenario_aplicado,
         "clima_estacion": clima.estacion,
         "clima_origen": clima.origen,
+        "clima_fecha_medicion": clima.fecha_medicion.isoformat() if clima.fecha_medicion else None,
+        "clima_periodo": clima.periodo_referencia,
+        "clima_archivo_origen": clima.archivo_origen,
+        "clima_regla_clasificacion": regla_clasificacion,
+        "clima_temperatura_c": str(clima.temperatura_media_c) if clima.temperatura_media_c is not None else None,
+        "clima_humedad_relativa_pct": str(clima.humedad_relativa_pct) if clima.humedad_relativa_pct is not None else None,
+        "clima_precipitacion_mm": str(clima.precipitacion_mm) if clima.precipitacion_mm is not None else None,
+        # Equipos congelados
         "patio_codigo": equipo_patio.codigo,
         "patio_version": equipo_patio.version,
         "tasa_sol_favorable_kg_jornada": str(equipo_patio.tasa_sol_favorable_kg_jornada),
@@ -179,6 +245,9 @@ def ejecutar_simulacion(
         parametros=parametros,
         tarifa=tarifa,
         clima=clima,
+        modo_clima=modo_clima,
+        escenario_aplicado=escenario_aplicado,
+        observacion_ideam=observacion_ref,
         equipo_patio=equipo_patio,
         equipo_secador=equipo_secador,
         materia_seca_kg=comparacion.balance.materia_seca_kg,
@@ -227,7 +296,9 @@ def ejecutar_simulacion(
         version=simulacion.motor_version,
         detalle={
             "lote": fraccion.lote.codigo,
-            "escenario_clima": clima.escenario,
+            "modo_clima": modo_clima,
+            "escenario_aplicado": escenario_aplicado,
+            "observacion_ideam_id": observacion_ref.id if observacion_ref else None,
             "comparacion_costo_posible": comparacion.comparacion_costo_posible,
             "mas_economica": comparacion.alternativa_mas_economica,
             "mas_rapida": comparacion.alternativa_mas_rapida,

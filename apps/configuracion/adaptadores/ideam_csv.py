@@ -1,12 +1,36 @@
-"""Lector y validador de archivos CSV del portal DHIME del IDEAM (RF-05)."""
+"""Lector, validador y clasificador documentado de archivos CSV del portal DHIME del IDEAM."""
 import csv
 import io
 from dataclasses import dataclass, field
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 
 COLUMNAS_REQUERIDAS = ("estacion", "fecha_hora", "temperatura_c", "humedad_relativa_pct", "precipitacion_mm")
+TZ_COLOMBIA = ZoneInfo("America/Bogota")
+
+# Regla documentada del proyecto para clasificar observaciones IDEAM (Tumaco / costa pacífica):
+# - Nublado / Lluvioso si precipitación acumulada >= 5,00 mm o humedad relativa media >= 88,00 %.
+# - Soleado si ambas variables (precipitación y humedad relativa) están presentes y por debajo de dichos umbrales.
+UMBRAL_PRECIPITACION_LLUVIOSO_MM = Decimal("5.00")
+UMBRAL_HR_LLUVIOSO_PCT = Decimal("88.00")
+
+ETIQUETAS_VARIABLES = {
+    "temperatura_c": "Temperatura (°C)",
+    "humedad_relativa_pct": "Humedad relativa (%)",
+    "precipitacion_mm": "Precipitación (mm)",
+}
+
+
+@dataclass
+class ResultadoClasificacion:
+    clasificable: bool
+    escenario: Optional[str]  # "favorable", "lluvioso" o None
+    regla_aplicada: str
+    variables_faltantes: List[str] = field(default_factory=list)
+    motivo_no_clasificable: str = ""
 
 
 @dataclass
@@ -17,10 +41,127 @@ class ResultadoImportacionCSV:
     temperatura_media_c: Optional[Decimal] = None
     humedad_relativa_pct: Optional[Decimal] = None
     precipitacion_total_mm: Optional[Decimal] = None
-    escenario_sugerido: str = "favorable"
+    fecha_medicion_inicio: Optional[datetime] = None
+    fecha_medicion_mas_reciente: Optional[datetime] = None
+    periodo_observado: str = ""
+    dias_distintos_observados: int = 1
+    clasificable: bool = False
+    escenario_sugerido: Optional[str] = None
+    regla_clasificacion: str = ""
     registro_incompleto: bool = False
     variables_faltantes: List[str] = field(default_factory=list)
     errores: List[str] = field(default_factory=list)
+
+
+def clasificar_por_regla_proyecto(
+    *,
+    precipitacion_mm: Optional[Decimal],
+    humedad_relativa_pct: Optional[Decimal],
+) -> ResultadoClasificacion:
+    """
+    Aplica la regla documentada del proyecto para traducir una observación meteorológica
+    al escenario del motor ('favorable' = Soleado, 'lluvioso' = Nublado / Lluvioso).
+    - Si precipitación >= 5,00 mm o HR >= 88,00 % -> 'lluvioso'.
+    - Si ambas variables están presentes y por debajo de los umbrales -> 'favorable'.
+    - Si falta alguna variable necesaria para descartar lluvia, devuelve clasificable=False
+      explicando exactamente qué dato falta.
+    """
+    if precipitacion_mm is not None and precipitacion_mm >= UMBRAL_PRECIPITACION_LLUVIOSO_MM:
+        return ResultadoClasificacion(
+            clasificable=True,
+            escenario="lluvioso",
+            regla_aplicada=(
+                f"Regla del proyecto (DHIME): precipitación observada ({precipitacion_mm} mm) "
+                f"≥ {UMBRAL_PRECIPITACION_LLUVIOSO_MM} mm → Nublado / Lluvioso."
+            ),
+        )
+
+    if humedad_relativa_pct is not None and humedad_relativa_pct >= UMBRAL_HR_LLUVIOSO_PCT:
+        return ResultadoClasificacion(
+            clasificable=True,
+            escenario="lluvioso",
+            regla_aplicada=(
+                f"Regla del proyecto (DHIME): humedad relativa observada ({humedad_relativa_pct} %) "
+                f"≥ {UMBRAL_HR_LLUVIOSO_PCT} % → Nublado / Lluvioso."
+            ),
+        )
+
+    faltantes: List[str] = []
+    if precipitacion_mm is None:
+        faltantes.append("precipitacion_mm")
+    if humedad_relativa_pct is None:
+        faltantes.append("humedad_relativa_pct")
+
+    if faltantes:
+        nombres = ", ".join(ETIQUETAS_VARIABLES.get(v, v) for v in faltantes)
+        return ResultadoClasificacion(
+            clasificable=False,
+            escenario=None,
+            regla_aplicada="",
+            variables_faltantes=faltantes,
+            motivo_no_clasificable=(
+                f"No es posible clasificar la observación automáticamente porque falta(n): {nombres}. "
+                f"La regla del proyecto requiere precipitación (< {UMBRAL_PRECIPITACION_LLUVIOSO_MM} mm) "
+                f"y humedad relativa (< {UMBRAL_HR_LLUVIOSO_PCT} %) para clasificar como Soleado."
+            ),
+        )
+
+    return ResultadoClasificacion(
+        clasificable=True,
+        escenario="favorable",
+        regla_aplicada=(
+            f"Regla del proyecto (DHIME): precipitación ({precipitacion_mm} mm < {UMBRAL_PRECIPITACION_LLUVIOSO_MM} mm) "
+            f"y humedad relativa ({humedad_relativa_pct} % < {UMBRAL_HR_LLUVIOSO_PCT} %) → Soleado."
+        ),
+    )
+
+
+def parsear_fecha_hora_colombia(valor: str) -> Optional[datetime]:
+    """Parsea una fecha/hora de CSV DHIME y la devuelve con zona horaria (America/Bogota si viene ingenua)."""
+    texto = (valor or "").strip()
+    if not texto:
+        return None
+
+    # Intento ISO 8601 (soporta Z y offsets)
+    try:
+        iso_txt = texto.replace("Z", "+00:00")
+        dt = datetime.fromisoformat(iso_txt)
+        if dt.tzinfo is None:
+            return dt.replace(tzinfo=TZ_COLOMBIA)
+        return dt.astimezone(TZ_COLOMBIA)
+    except ValueError:
+        pass
+
+    formatos = (
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%d %H:%M",
+        "%Y-%m-%d",
+        "%d/%m/%Y %H:%M:%S",
+        "%d/%m/%Y %H:%M",
+        "%d/%m/%Y",
+    )
+    for fmt in formatos:
+        try:
+            dt = datetime.strptime(texto, fmt)
+            return dt.replace(tzinfo=TZ_COLOMBIA)
+        except ValueError:
+            continue
+    return None
+
+
+def _formatear_periodo(inicio: Optional[datetime], fin: Optional[datetime]) -> str:
+    if not inicio and not fin:
+        return ""
+    if inicio and fin:
+        ini_col = inicio.astimezone(TZ_COLOMBIA)
+        fin_col = fin.astimezone(TZ_COLOMBIA)
+        if ini_col == fin_col:
+            return f"{fin_col:%d/%m/%Y %H:%M} COT"
+        if ini_col.date() == fin_col.date():
+            return f"{fin_col:%d/%m/%Y} ({ini_col:%H:%M} – {fin_col:%H:%M} COT)"
+        return f"{ini_col:%d/%m/%Y %H:%M} – {fin_col:%d/%m/%Y %H:%M} COT"
+    unico = (fin or inicio).astimezone(TZ_COLOMBIA)
+    return f"{unico:%d/%m/%Y %H:%M} COT"
 
 
 def _parse_decimal_opcional(valor_str: str) -> Optional[Decimal]:
@@ -37,10 +178,11 @@ def validar_y_procesar_csv_ideam(contenido_csv: str) -> ResultadoImportacionCSV:
     """
     Valida un CSV del portal DHIME del IDEAM con columnas:
       estacion, fecha_hora, temperatura_c, humedad_relativa_pct, precipitacion_mm
-    Reglas RF-05:
+    Reglas:
       - Rechazar duplicados conflictivos (misma estación y fecha_hora con valores distintos).
+      - Parsear fecha_hora para identificar la fecha de medición más reciente y periodo observado.
       - Identificar variables faltantes y marcar vacíos.
-      - Normalizar unidades a Decimal.
+      - Normalizar unidades a Decimal y aplicar la regla documentada del proyecto.
     """
     lector = csv.DictReader(io.StringIO(contenido_csv.strip()))
     if not lector.fieldnames:
@@ -69,6 +211,7 @@ def validar_y_procesar_csv_ideam(contenido_csv: str) -> ResultadoImportacionCSV:
     temps: List[Decimal] = []
     humedades: List[Decimal] = []
     precipitaciones: List[Decimal] = []
+    fechas_validas: List[datetime] = []
 
     for idx, fila in enumerate(lector, start=2):
         fila_norm = {k.strip().lower(): (v or "").strip() for k, v in fila.items() if k}
@@ -77,6 +220,11 @@ def validar_y_procesar_csv_ideam(contenido_csv: str) -> ResultadoImportacionCSV:
 
         if not estacion or not fecha_hora:
             errores.append(f"Fila {idx}: 'estacion' y 'fecha_hora' son obligatorios.")
+            continue
+
+        dt_fila = parsear_fecha_hora_colombia(fecha_hora)
+        if dt_fila is None:
+            errores.append(f"Fila {idx}: formato de 'fecha_hora' inválido ('{fecha_hora}'). Use YYYY-MM-DDTHH:MM.")
             continue
 
         if not estacion_detectada:
@@ -111,10 +259,10 @@ def validar_y_procesar_csv_ideam(contenido_csv: str) -> ResultadoImportacionCSV:
                     f"Fila {idx}: duplicado conflictivo detectado para estación '{estacion}' en '{fecha_hora}'."
                 )
                 continue
-            # Si es un duplicado idéntico, lo omitimos sin conflicto
             continue
 
         vistas_por_timestamp[clave] = valores_actuales
+        fechas_validas.append(dt_fila)
 
         if temp is None and "temperatura_c" not in variables_faltantes:
             variables_faltantes.append("temperatura_c")
@@ -159,12 +307,15 @@ def validar_y_procesar_csv_ideam(contenido_csv: str) -> ResultadoImportacionCSV:
     hr_media = (sum(humedades) / Decimal(len(humedades))).quantize(Decimal("0.01")) if humedades else None
     prec_total = sum(precipitaciones).quantize(Decimal("0.01")) if precipitaciones else None
 
-    # Clasificación sugerida basada en precipitación o humedad relativa alta en Tumaco
-    escenario_sugerido = "favorable"
-    if (prec_total is not None and prec_total >= Decimal("5.00")) or (
-        hr_media is not None and hr_media >= Decimal("88.00")
-    ):
-        escenario_sugerido = "lluvioso"
+    fecha_inicio = min(fechas_validas) if fechas_validas else None
+    fecha_fin = max(fechas_validas) if fechas_validas else None
+    dias_distintos = len({dt.astimezone(TZ_COLOMBIA).date() for dt in fechas_validas}) if fechas_validas else 1
+    periodo = _formatear_periodo(fecha_inicio, fecha_fin)
+
+    clasificacion = clasificar_por_regla_proyecto(
+        precipitacion_mm=prec_total,
+        humedad_relativa_pct=hr_media,
+    )
 
     return ResultadoImportacionCSV(
         valido=True,
@@ -173,7 +324,13 @@ def validar_y_procesar_csv_ideam(contenido_csv: str) -> ResultadoImportacionCSV:
         temperatura_media_c=temp_media,
         humedad_relativa_pct=hr_media,
         precipitacion_total_mm=prec_total,
-        escenario_sugerido=escenario_sugerido,
+        fecha_medicion_inicio=fecha_inicio,
+        fecha_medicion_mas_reciente=fecha_fin,
+        periodo_observado=periodo,
+        dias_distintos_observados=dias_distintos,
+        clasificable=clasificacion.clasificable,
+        escenario_sugerido=clasificacion.escenario,
+        regla_clasificacion=clasificacion.regla_aplicada,
         registro_incompleto=bool(variables_faltantes),
         variables_faltantes=variables_faltantes,
     )
