@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Acceso Operativo — El Maestro Cacaotero{% endblock %}
 {% block content %}
 <div class="max-w-4xl mx-auto py-space-lg">
@@ -6,11 +7,16 @@
     <!-- Formulario de Login -->
     <div class="lg:col-span-6 bg-surface-container-lowest rounded-xl p-space-lg sm:p-space-xl shadow-md border border-outline-variant/25 flex flex-col justify-between">
       <div>
-        <div class="flex items-center gap-2 mb-space-sm">
-          <span class="px-2 py-0.5 rounded bg-primary-container text-on-primary font-label-caps text-[10px] uppercase">Control de Acceso</span>
-          <span class="font-label-code text-label-code text-on-surface-variant">Ámbito por Planta</span>
+        <div class="flex items-center gap-space-md mb-space-md">
+          <img src="{% static 'img/logo-maestro-cacaotero.png' %}" alt="Logo El Maestro Cacaotero" class="w-16 h-16 rounded-full object-contain shrink-0 drop-shadow-sm">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              <span class="px-2 py-0.5 rounded bg-primary-container text-on-primary font-label-caps text-[10px] uppercase">Control de Acceso</span>
+              <span class="font-label-code text-label-code text-on-surface-variant">Ámbito por Planta</span>
+            </div>
+            <h1 class="font-headline-lg text-headline-lg text-primary font-bold leading-tight">Iniciar Sesión en Planta</h1>
+          </div>
         </div>
-        <h1 class="font-headline-lg text-headline-lg text-primary font-bold">Iniciar Sesión en Planta</h1>
         <p class="font-body-sm text-body-sm text-on-surface-variant mt-1 mb-space-lg">
           Ingrese sus credenciales operativas o seleccione uno de los perfiles preconfigurados de demostración.
         </p>

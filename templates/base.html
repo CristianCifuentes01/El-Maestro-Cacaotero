@@ -5,6 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}El Maestro Cacaotero — Simulador Web de Secado de Cacao{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{% static 'img/logo-maestro-cacaotero.png' %}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
@@ -125,9 +126,7 @@
       <!-- Fila Superior: Marca, Planta, Selector Rápido de Perfil y Usuario -->
       <div class="min-h-16 py-2 flex flex-wrap items-center justify-between gap-2">
         <a href="{% url 'recepcion:crear_fraccion' %}" class="flex items-center gap-space-sm group">
-          <div class="w-9 h-9 rounded-lg bg-primary-container text-on-primary flex items-center justify-center font-headline-md font-bold shadow-sm">
-            MC
-          </div>
+          <img src="{% static 'img/logo-maestro-cacaotero.png' %}" alt="Logo El Maestro Cacaotero" class="w-11 h-11 rounded-full object-contain shrink-0 drop-shadow-sm">
           <div class="flex flex-col">
             <span class="font-headline-md text-primary font-bold tracking-tight leading-none group-hover:text-primary-container">El Maestro Cacaotero</span>
             <span class="font-label-code text-[11px] text-on-surface-variant tracking-wide mt-0.5">
