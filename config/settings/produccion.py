@@ -16,7 +16,25 @@ DATABASES = {
     }
 }
 
+from django.core.exceptions import ImproperlyConfigured
+
+if SECRET_KEY.startswith("django-insecure"):  # noqa: F405
+    raise ImproperlyConfigured("Define DJANGO_SECRET_KEY en producción.")
+
+CSRF_TRUSTED_ORIGINS = [
+    o.strip()
+    for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
+    if o.strip()
+]
+
+# Detrás del proxy (Traefik/Coolify) el tráfico llega como HTTP interno.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = os.environ.get("SECURE_SSL_REDIRECT", "True") == "True"
+
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+}
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 SESSION_COOKIE_HTTPONLY = True
