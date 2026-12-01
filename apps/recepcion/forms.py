@@ -20,6 +20,7 @@ class CrearFraccionForm(forms.Form):
         label="Tipo y estado del grano",
         choices=TipoGrano.choices,
         initial=TipoGrano.FERMENTADO,
+        required=False,
     )
     masa_evaluada_kg = forms.DecimalField(
         label="Masa de la fracción evaluada (kg)",
@@ -58,10 +59,10 @@ class CrearFraccionForm(forms.Form):
         return codigo
 
     def clean_tipo_grano(self) -> str:
-        tipo = self.cleaned_data.get("tipo_grano")
-        if tipo == TipoGrano.EN_BABA:
+        tipo = self.cleaned_data.get("tipo_grano") or TipoGrano.FERMENTADO
+        if tipo != TipoGrano.FERMENTADO:
             raise forms.ValidationError(
-                "El cacao en baba requiere un proceso previo de fermentación y queda fuera del alcance de secado."
+                "El aplicativo trabaja únicamente con cacao fermentado."
             )
         return tipo
 

@@ -7,8 +7,7 @@ from apps.configuracion.models import VersionParametros
 
 
 class TipoGrano(models.TextChoices):
-    FERMENTADO = "FERMENTADO", "Cacao Fermentado (Apto para secado)"
-    EN_BABA = "EN_BABA", "Cacao en Baba (Requiere fermentación previa)"
+    FERMENTADO = "FERMENTADO", "Cacao Fermentado"
 
 
 class EstadoFraccion(models.TextChoices):

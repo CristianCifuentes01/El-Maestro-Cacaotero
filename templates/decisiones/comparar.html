@@ -222,7 +222,7 @@
           </div>
           <div class="flex items-center justify-between py-1.5 border-b border-outline-variant/20">
             <span class="text-on-surface-variant">Duración calendario</span>
-            <span class="font-label-code font-bold text-primary tabular-nums">{{ mecanico.dias_calendario }} día ({{ mecanico.duracion_horas_activas|floatformat:2 }} h)</span>
+            <span class="font-label-code font-bold text-primary tabular-nums">{{ mecanico.dias_calendario }} día{{ mecanico.dias_calendario|pluralize }} ({{ mecanico.duracion_horas_activas|floatformat:2 }} h)</span>
           </div>
           <div class="flex items-center justify-between py-1.5 border-b border-outline-variant/20">
             <span class="text-on-surface-variant">Energía eléctrica ({{ simulacion.equipo_secador.potencia_kw|default:"Sin potencia" }} kW)</span>
