@@ -134,7 +134,7 @@ class Command(BaseCommand):
             codigo="SEC-TUM-SIN-POT",
             version=1,
             defaults={
-                "nombre": "Secador Auxiliar sin Medidor de Potencia (Prueba RF-07)",
+                "nombre": "Secador Auxiliar sin Medidor de Potencia",
                 "tipo": TipoEquipo.SECADOR_MECANICO,
                 "capacidad_max_kg": Decimal("250.00"),
                 "carga_min_kg": Decimal("10.00"),

@@ -65,13 +65,13 @@ class RectificarDecisionForm(forms.Form):
         required=True,
         max_length=500,
         widget=forms.Textarea(attrs={"rows": 3}),
-        error_messages={"required": "Una rectificación exige un motivo técnico obligatorio (RF-09)."},
+        error_messages={"required": "Una rectificación exige un motivo técnico obligatorio."},
     )
 
     def clean_motivo(self) -> str:
         motivo = (self.cleaned_data.get("motivo") or "").strip()
         if not motivo:
-            raise forms.ValidationError("Una rectificación exige un motivo técnico obligatorio (RF-09).")
+            raise forms.ValidationError("Una rectificación exige un motivo técnico obligatorio.")
         return motivo
 
 

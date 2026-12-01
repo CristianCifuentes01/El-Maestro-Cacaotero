@@ -6,7 +6,7 @@
   <!-- Encabezado -->
   <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-outline-variant/25 flex flex-col sm:flex-row sm:items-center justify-between gap-space-md">
     <div>
-      <span class="font-label-caps text-label-caps uppercase text-secondary font-bold">Requisitos RF-04 y RF-05 · Inmutabilidad por Diseño</span>
+      <span class="font-label-caps text-label-caps uppercase text-secondary font-bold">Gestión de Versiones e Inmutabilidad</span>
       <h1 class="font-headline-lg text-headline-lg text-primary font-bold mt-0.5">Gestión de Parámetros, Tarifas e Importación Climática IDEAM</h1>
       <p class="font-body-sm text-body-sm text-on-surface-variant">
         Cada modificación crea una nueva versión (<code>version + 1</code>) sin sobrescribir las anteriores. Las simulaciones históricas conservan su tarifa y parámetros originales.
@@ -95,7 +95,7 @@
     <div class="lg:col-span-6 bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-outline-variant/25 flex flex-col justify-between gap-space-md">
       <div>
         <div class="flex items-center justify-between mb-space-sm">
-          <span class="font-label-caps text-label-caps uppercase text-primary font-bold">Tarifas Energéticas y Laborales (RF-04)</span>
+          <span class="font-label-caps text-label-caps uppercase text-primary font-bold">Tarifas Energéticas y Laborales</span>
           <span class="px-2 py-0.5 rounded bg-secondary-container text-on-secondary-container font-label-code text-[11px] font-bold">
             Vigente: v{{ tarifa_actual.version|default:"1" }}
           </span>
@@ -160,7 +160,7 @@
     <!-- Importador CSV DHIME IDEAM -->
     <div class="lg:col-span-6 bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-outline-variant/25 flex flex-col gap-space-md">
       <div>
-        <span class="font-label-caps text-label-caps uppercase text-secondary font-bold">Portal DHIME del IDEAM · RF-05</span>
+        <span class="font-label-caps text-label-caps uppercase text-secondary font-bold">Portal DHIME del IDEAM</span>
         <h2 class="font-headline-md text-headline-md text-primary font-bold mt-0.5">Importar CSV Meteorológico Validado</h2>
         <p class="font-body-sm text-[12px] text-on-surface-variant mt-0.5">
           Valida estación, fecha/hora, temperatura (°C), humedad relativa (%) y precipitación (mm). Rechaza duplicados conflictivos e identifica variables faltantes.
@@ -215,7 +215,7 @@
     <!-- Escenario Climático Manual Declarado -->
     <div class="lg:col-span-6 bg-surface-container-lowest rounded-xl p-space-lg shadow-sm border border-outline-variant/25 flex flex-col justify-between gap-space-md">
       <div>
-        <span class="font-label-caps text-label-caps uppercase text-primary font-bold">Contingencia Operativa · RF-05</span>
+        <span class="font-label-caps text-label-caps uppercase text-primary font-bold">Escenario Climático Manual</span>
         <h2 class="font-headline-md text-headline-md text-primary font-bold mt-0.5">Declarar Escenario Climático Manual Identificado</h2>
         <p class="font-body-sm text-[12px] text-on-surface-variant mt-0.5">
           Si el registro meteorológico está incompleto o es para días futuros, el operador puede usar un escenario explícito registrando su fundamento.

@@ -290,7 +290,7 @@ def confirmar_o_rectificar_decision(
         raise ValidationError("La simulación está incompleta: se requieren los dos resultados comparados antes de confirmar.")
     if not resultado.disponible or not resultado.es_comparable or resultado.costo_total_cop is None:
         raise ValidationError(
-            "No se puede confirmar esta alternativa porque sus datos o costos están incompletos/indeterminados. Complete los parámetros de potencia o tarifa primero (RF-08)."
+            "No se puede confirmar esta alternativa porque sus datos o costos están incompletos o indeterminados. Complete los parámetros de potencia o tarifa primero."
         )
 
     decision_vigente_actual = (
@@ -314,7 +314,7 @@ def confirmar_o_rectificar_decision(
 
     motivo_limpio = (motivo or "").strip()
     if es_rectificacion and not motivo_limpio:
-        raise ValidationError("Una rectificación exige registrar un motivo obligatorio (RF-09).")
+        raise ValidationError("Una rectificación exige registrar un motivo obligatorio.")
 
     nueva_version_dec = 1
     if decision_vigente_actual is not None:

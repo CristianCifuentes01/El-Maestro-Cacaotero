@@ -96,7 +96,7 @@ def panel_configuracion_view(request: HttpRequest) -> HttpResponse:
                 )
                 messages.success(
                     request,
-                    f"Nueva versión de tarifas v{nueva_t.version} publicada. El historial previo permanece inalterado (RF-04).",
+                    f"Nueva versión de tarifas v{nueva_t.version} publicada. El historial previo permanece inalterado.",
                 )
                 return redirect("configuracion:panel")
 

@@ -61,7 +61,7 @@
     <div class="p-space-md rounded-xl bg-tertiary-fixed text-on-tertiary-fixed border border-on-tertiary-container/30 flex items-start gap-space-sm">
       <span class="material-symbols-outlined text-[22px] text-on-tertiary-container shrink-0">warning</span>
       <div class="flex flex-col gap-1 font-body-sm text-body-sm">
-        <span class="font-bold uppercase font-label-caps text-label-caps">Limitaciones y Advertencias de Comparabilidad (RF-07)</span>
+        <span class="font-bold uppercase font-label-caps text-label-caps">Limitaciones y Advertencias de Comparabilidad</span>
         <ul class="list-disc list-inside">
           {% for adv in simulacion.advertencias_globales %}
             <li>{{ adv }}</li>
@@ -201,7 +201,7 @@
           </div>
           {% else %}
           <div class="font-metric-value text-error font-bold mt-1">
-            Indeterminado (Se suprime comparación de costo total · RF-07)
+            Indeterminado (Se suprime comparación de costo total)
           </div>
           {% endif %}
         </div>
@@ -230,7 +230,7 @@
               {% if mecanico.energia_electrica_kwh != None and mecanico.costo_electricidad_cop != None %}
                 {{ mecanico.energia_electrica_kwh|floatformat:3 }} kWh (${{ mecanico.costo_electricidad_cop|floatformat:0 }} COP @ ${{ simulacion.tarifa.tarifa_electrica_cop_kwh|floatformat:0 }}/kWh)
               {% else %}
-                <span class="text-error">Indeterminado (Sin potencia o tarifa · RF-07)</span>
+                <span class="text-error">Indeterminado (Sin potencia o tarifa)</span>
               {% endif %}
             </span>
           </div>
@@ -251,7 +251,7 @@
       </a>
       {% else %}
       <div class="w-full p-space-sm rounded-lg bg-error-container text-on-error-container font-label-code text-center text-body-sm">
-        No confirmable hasta completar potencia/tarifa (RF-08): {{ mecanico.limitaciones.0|default:mecanico.motivo_indisponibilidad }}
+        No confirmable hasta completar potencia/tarifa: {{ mecanico.limitaciones.0|default:mecanico.motivo_indisponibilidad }}
       </div>
       {% endif %}
     </div>

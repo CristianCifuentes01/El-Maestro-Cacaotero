@@ -6,7 +6,7 @@
   <section class="w-full flex flex-col md:flex-row items-start md:items-center justify-between gap-space-md">
     <div class="flex flex-col min-w-0">
       <div class="flex items-center gap-space-sm mb-space-xs">
-        <span class="px-space-sm py-0.5 rounded bg-primary text-on-primary font-label-caps text-label-caps uppercase tracking-wider">Pantalla 6 · Historial (RF-04, RF-09)</span>
+        <span class="px-space-sm py-0.5 rounded bg-primary text-on-primary font-label-caps text-label-caps uppercase tracking-wider">Historial de Planta</span>
         <span class="font-label-code text-label-code text-on-surface-variant">{{ planta_actual.nombre }}</span>
         <span class="inline-flex items-center gap-1 font-label-code text-label-code text-secondary font-semibold">
           <span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
@@ -23,7 +23,7 @@
       <a href="{% url 'acceso:auditoria' %}"
          class="flex-1 md:flex-initial inline-flex items-center justify-center gap-space-xs px-space-md py-2.5 rounded-lg bg-surface-container-high text-on-surface hover:bg-surface-container-highest transition-colors font-title-sm text-body-sm shadow-sm">
         <span class="material-symbols-outlined text-[18px]">policy</span>
-        <span>Eventos Auditoría (RF-10)</span>
+        <span>Eventos de Auditoría</span>
       </a>
       <a href="{% url 'recepcion:crear_fraccion' %}"
          class="flex-1 md:flex-initial inline-flex items-center justify-center gap-space-xs px-space-md py-2.5 rounded-lg bg-primary text-on-primary hover:bg-primary-container transition-all font-title-sm text-body-sm shadow-md">
@@ -112,7 +112,7 @@
             <span class="font-title-sm text-body-sm font-semibold text-primary">Decisiones Registradas en {{ planta_actual.nombre }}</span>
             <span class="px-2 py-0.5 rounded bg-surface-container-highest text-on-surface font-label-code text-[11px]">{{ decisiones|length }} registro{{ decisiones|length|pluralize }}</span>
           </div>
-          <span class="font-label-code text-[11px] text-on-surface-variant">Valores originales congelados (RF-04)</span>
+          <span class="font-label-code text-[11px] text-on-surface-variant">Valores originales congelados</span>
         </div>
 
         <div class="overflow-x-auto">
@@ -244,7 +244,7 @@
         {% with sim=decision_seleccionada.simulacion %}
         <div class="bg-surface-container-low rounded-lg p-space-md flex flex-col gap-space-sm">
           <div class="flex items-center justify-between">
-            <span class="font-title-sm text-body-sm font-bold text-primary">Valores Originales Congelados (RF-04)</span>
+            <span class="font-title-sm text-body-sm font-bold text-primary">Valores Originales Congelados</span>
             <span class="font-label-code text-[10px] text-secondary font-bold">Motor v{{ sim.motor_version }}</span>
           </div>
           <div class="grid grid-cols-2 gap-space-sm font-label-code text-body-sm tabular-nums">
@@ -313,7 +313,7 @@
         <!-- Cadena de Rectificaciones y Decisión Sustituida (RF-09) -->
         <div class="flex flex-col gap-space-xs">
           <span class="font-label-caps text-label-caps uppercase text-on-surface-variant font-bold">
-            Cadena de Decisiones y Rectificaciones de la Fracción (RF-09)
+            Cadena de Decisiones y Rectificaciones de la Fracción
           </span>
           <div class="flex flex-col gap-2">
             {% for dec_hist in cadena_rectificaciones %}
@@ -341,7 +341,7 @@
           <a href="{% url 'decisiones:rectificar' decision_seleccionada.id %}"
              class="w-full inline-flex items-center justify-center gap-1.5 px-space-md py-2.5 rounded-lg bg-primary-container text-on-primary hover:bg-primary font-title-sm text-body-sm font-bold shadow-sm transition-all">
             <span class="material-symbols-outlined text-[18px]">edit_note</span>
-            <span>Rectificar Decisión (Exige Motivo Obligatorio · RF-09)</span>
+            <span>Rectificar Decisión</span>
           </a>
         </div>
         {% endif %}

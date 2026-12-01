@@ -43,16 +43,6 @@ def crear_fraccion_view(request: HttpRequest) -> HttpResponse:
                     fecha_recepcion=form.cleaned_data.get("fecha_recepcion"),
                     observaciones=form.cleaned_data.get("observaciones") or "",
                 )
-                if fraccion.requiere_secado:
-                    messages.warning(
-                        request,
-                        f"Fracción {fraccion.codigo_compuesto} evaluada: humedad ({fraccion.humedad_inicial_pct}%) supera el umbral ({fraccion.parametros_evaluacion.umbral_recepcion_pct}%). Simulación habilitada.",
-                    )
-                else:
-                    messages.success(
-                        request,
-                        f"Fracción {fraccion.codigo_compuesto} conforme ({fraccion.humedad_inicial_pct}% ≤ {fraccion.parametros_evaluacion.umbral_recepcion_pct}%): registrada 'Sin secado adicional'.",
-                    )
                 return redirect("recepcion:preparacion", fraccion_id=fraccion.id)
             except ValidationError as exc:
                 form.add_error(None, " ".join(exc.messages))

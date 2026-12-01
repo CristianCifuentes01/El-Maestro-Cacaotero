@@ -7,7 +7,7 @@
     <div>
       <div class="flex items-center gap-space-xs text-on-surface-variant font-label-caps text-label-caps uppercase tracking-wider mb-1">
         <span class="material-symbols-outlined text-[15px] text-primary">tune</span>
-        Pantalla 3 · Simulación (RF-05, RF-06)
+        Paso 03 · Simulación
       </div>
       <h1 class="font-headline-xl text-headline-xl text-primary font-bold tracking-tight">
         Configuración de Equipos, Clima y Tarifa Vigente
@@ -141,7 +141,7 @@
                         data-tasa="{{ s.tasa_mecanico_kg_h|floatformat:2 }} kg/h"
                         data-pot="{% if s.potencia_kw != None %}{{ s.potencia_kw|floatformat:1 }} kW{% else %}Indeterminada{% endif %}"
                         data-atencion="{{ s.horas_atencion_fijas }} h / tanda">
-                  {{ s.nombre }} ({{ s.codigo }} · v{{ s.version }} · Tasa: {{ s.tasa_mecanico_kg_h|floatformat:2 }} kg/h · Potencia: {% if s.potencia_kw != None %}{{ s.potencia_kw }} kW{% else %}Sin potencia (RF-07){% endif %})
+                  {{ s.nombre }} ({{ s.codigo }} · v{{ s.version }} · Tasa: {{ s.tasa_mecanico_kg_h|floatformat:2 }} kg/h · Potencia: {% if s.potencia_kw != None %}{{ s.potencia_kw }} kW{% else %}Sin potencia registrada{% endif %})
                 </option>
               {% endfor %}
             </select>
@@ -177,7 +177,7 @@
         <div>
           <div class="flex items-center gap-space-xs text-on-surface-variant font-label-caps text-label-caps uppercase tracking-wider mb-1">
             <span class="material-symbols-outlined text-[16px] text-primary">partly_cloudy_day</span>
-            Condición Climática y Fuente Meteorológica (RF-05)
+            Condición Climática y Fuente Meteorológica
           </div>
           <h3 class="font-headline-md text-headline-md text-primary font-bold">Seleccione el Escenario del Clima en Tumaco</h3>
         </div>

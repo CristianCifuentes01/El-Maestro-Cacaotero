@@ -74,10 +74,6 @@ def simular_view(request: HttpRequest, fraccion_id: int) -> HttpResponse:
                 modo_clima=form.cleaned_data.get("modo_clima") or "ESTACION",
                 fundamento_clima=form.cleaned_data.get("fundamento_clima") or "",
             )
-            messages.success(
-                request,
-                f"Simulación #{simulacion.id} ejecutada para {fraccion.codigo_compuesto} con escenario '{simulacion.clima.get_escenario_display()}'.",
-            )
             return redirect("decisiones:comparar", simulacion_id=simulacion.id)
     else:
         escenario_inicial = request.GET.get("escenario") or (clima_activo.escenario if clima_activo else "favorable")
@@ -185,10 +181,6 @@ def confirmar_view(request: HttpRequest, simulacion_id: int) -> HttpResponse:
                     motivo=form.cleaned_data.get("motivo") or "",
                     es_rectificacion=es_rect,
                 )
-                messages.success(
-                    request,
-                    f"Decisión operativa v{decision.version_decision} confirmada para el lote {fraccion.lote.codigo} ({decision.get_alternativa_display()}).",
-                )
                 return redirect(f"/decisiones/?detalle={decision.id}")
             except ConflictoConcurrenciaError as exc:
                 status_code = 409
@@ -262,10 +254,6 @@ def rectificar_decision_view(request: HttpRequest, decision_id: int) -> HttpResp
                     version_esperada=form.cleaned_data["version_esperada"],
                     motivo=form.cleaned_data["motivo"],
                     es_rectificacion=True,
-                )
-                messages.success(
-                    request,
-                    f"Rectificación v{nueva.version_decision} registrada. Se conserva el vínculo a la decisión sustituida v{decision_actual.version_decision}.",
                 )
                 return redirect(f"/decisiones/?detalle={nueva.id}")
             except ConflictoConcurrenciaError as exc:

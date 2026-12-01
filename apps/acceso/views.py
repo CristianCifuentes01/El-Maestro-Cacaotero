@@ -72,10 +72,6 @@ def cambiar_usuario_demo(request: HttpRequest) -> HttpResponse:
         accion="CAMBIO_PERFIL_DEMO",
         detalle={"username": target_user.username, "rol": target_user.rol, "planta": target_user.planta.codigo if target_user.planta else None},
     )
-    messages.info(
-        request,
-        f"Sesión activa como {target_user.nombre_completo} ({target_user.get_rol_display()} · {target_user.planta.nombre if target_user.planta else 'Sin planta'}).",
-    )
     return redirect(next_url)
 
 

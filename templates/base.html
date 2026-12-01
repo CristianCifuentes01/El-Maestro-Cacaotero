@@ -178,7 +178,7 @@
 
           <a href="{% url 'acceso:auditoria' %}"
              class="inline-flex items-center gap-1 px-2.5 py-1 rounded {% if paso_activo == 'auditoria' %}bg-primary-container text-on-primary{% else %}bg-surface-container-low text-on-surface hover:bg-surface-container{% endif %} font-label-caps text-[11px] uppercase transition-colors"
-             title="Bitácora de Auditoría Inmutable (RF-10)">
+             title="Bitácora de Auditoría">
             <span class="material-symbols-outlined text-[15px]">policy</span>
             <span class="hidden sm:inline">Auditoría</span>
           </a>
@@ -275,19 +275,6 @@
           </span>
           {% endif %}
         </nav>
-
-        <!-- Telemetría vigente en barra -->
-        <div class="hidden xl:flex items-center gap-3 font-label-code text-label-code text-on-surface-variant shrink-0">
-          {% if parametros_barra %}
-            <span>Umbral U: <strong class="text-primary">{{ parametros_barra.umbral_recepcion_pct }}%</strong> · Meta Hf: <strong class="text-secondary">{{ parametros_barra.humedad_objetivo_pct }}%</strong></span>
-          {% endif %}
-          {% if clima_barra %}
-            <span class="inline-flex items-center gap-1">
-              <span class="material-symbols-outlined text-[15px] text-secondary">thermostat</span>
-              {{ clima_barra.temperatura_media_c|default:"28.4" }}°C · {{ clima_barra.humedad_relativa_pct|default:"82" }}% HR ({{ clima_barra.get_escenario_display }})
-            </span>
-          {% endif %}
-        </div>
       </div>
       {% endif %}
     </div>
@@ -298,25 +285,6 @@
     {% include "parciales/alertas.html" %}
     {% block content %}{% endblock %}
   </main>
-
-  <!-- Pie de Página -->
-  <footer class="w-full bg-surface-container-lowest border-t border-outline-variant/20 mt-auto">
-    <div class="max-w-7xl mx-auto px-3 sm:px-gutter py-space-md flex flex-col md:flex-row items-center justify-between gap-space-sm font-label-code text-label-code text-on-surface-variant">
-      <div class="flex flex-wrap items-center gap-space-sm">
-        <span>Chocolate Tumaco S.A.S.</span>
-        <span>·</span>
-        <span>Simulador Web de Secado de Cacao</span>
-        <span>·</span>
-        <span>Zona Horaria: America/Bogota (UTC en BD)</span>
-      </div>
-      <div class="flex items-center gap-space-md">
-        <span>Motor Python Puro v1.0.0 (Precisión Decimal)</span>
-        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-secondary-container text-on-secondary-container font-semibold">
-          Activo
-        </span>
-      </div>
-    </div>
-  </footer>
 
   <script src="{% static 'js/app.js' %}"></script>
   {% block extra_js %}{% endblock %}
