@@ -421,3 +421,64 @@ def test_decision_conserva_observacion_original_tras_importar_csv_mas_reciente(c
     assert "IDEAM-ESTACION-TORMENTA" not in html_hist
     assert "35.00 mm" not in html_hist
     assert "Duración estimada si se mantienen estas condiciones" in html_hist
+
+
+@pytest.mark.django_db
+def test_integracion_ideam_continuo_difiere_de_predefinido_soleado(client):
+    """
+    Verifica de extremo a extremo que para la observación IDEAM de Tumaco (28,4 °C, 82 % HR, 0 mm),
+    el ajuste continuo produce una tasa solar, duración y costo distintos al escenario predefinido Soleado.
+    """
+    planta, operador, patio, secador, fraccion = _crear_entorno_planta("CONT")
+    hoy_col = timezone.now().astimezone(TZ_COLOMBIA).strftime("%Y-%m-%d")
+
+    obs_tumaco = importar_clima_desde_csv(
+        planta=planta,
+        actor=operador,
+        contenido_csv=(
+            "estacion,fecha_hora,temperatura_c,humedad_relativa_pct,precipitacion_mm\n"
+            f"IDEAM-TUMACO-52055010,{hoy_col}T11:00:00,28.4,82.0,0.0\n"
+        ),
+        nombre_archivo="tumaco_28_4_82.csv",
+    )
+
+    client.force_login(operador)
+    url_sim = reverse("decisiones:simular", args=[fraccion.id])
+
+    # 1. Ejecutar Predefinido -> Soleado (2,50 kg/jornada -> 2 días -> $20.000)
+    resp_pred = client.post(
+        url_sim,
+        {
+            "patio_id": patio.id,
+            "secador_id": secador.id,
+            "modo_clima": ModoClimaSimulacion.PREDEFINIDO,
+            "escenario_predefinido": "favorable",
+        },
+    )
+    assert resp_pred.status_code == 302
+    sim_pred = Simulacion.objects.filter(fraccion=fraccion).order_by("-id").first()
+
+    # 2. Ejecutar IDEAM -> Observación 28,4 °C / 82 % HR / 0 mm (factor 0.9231 -> 2,3078 kg/jornada -> 3 días -> $30.000)
+    resp_ideam = client.post(
+        url_sim,
+        {
+            "patio_id": patio.id,
+            "secador_id": secador.id,
+            "modo_clima": ModoClimaSimulacion.IDEAM,
+            "observacion_ideam_id": obs_tumaco.id,
+        },
+    )
+    assert resp_ideam.status_code == 302
+    sim_ideam = Simulacion.objects.filter(fraccion=fraccion).order_by("-id").first()
+
+    assert sim_pred.resultado_sol.tasa_efectiva == Decimal("2.5000")
+    assert sim_ideam.resultado_sol.tasa_efectiva == Decimal("2.3078")
+    assert sim_pred.resultado_sol.dias_calendario == 2
+    assert sim_ideam.resultado_sol.dias_calendario == 3
+    assert sim_pred.resultado_sol.costo_total_cop == Decimal("20000.00")
+    assert sim_ideam.resultado_sol.costo_total_cop == Decimal("30000.00")
+
+    resp_comp = client.get(reverse("decisiones:comparar", args=[sim_ideam.id]))
+    html_comp = resp_comp.content.decode("utf-8")
+    assert "0.9231" in html_comp
+    assert "Ajuste continuo aplicado por variables IDEAM" in html_comp

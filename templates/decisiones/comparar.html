@@ -90,7 +90,12 @@
           {% endfor %}
         </div>
         <div class="md:col-span-5 font-body-sm text-on-surface-variant">
-          <strong class="text-primary">Clasificación:</strong> {{ clima_info.regla_clasificacion }}
+          <div><strong class="text-primary">Clasificación:</strong> {{ clima_info.regla_clasificacion }}</div>
+          {% if clima_info.aplicar_ajuste_continuo and clima_info.factor_climatico %}
+            <div class="font-label-code text-[11px] text-secondary font-semibold mt-0.5 tabular-nums">
+              Ajuste continuo aplicado por variables IDEAM: factor ×{{ clima_info.factor_climatico }}
+            </div>
+          {% endif %}
         </div>
       </div>
       {% else %}
@@ -175,7 +180,12 @@
           </div>
           <div class="flex items-center justify-between py-1.5 border-b border-outline-variant/20">
             <span class="text-on-surface-variant">Tasa efectiva aplicada</span>
-            <span class="font-label-code font-bold text-primary tabular-nums">{{ sol.tasa_efectiva|floatformat:2 }} {{ sol.unidad_tasa }}</span>
+            <span class="font-label-code font-bold text-primary tabular-nums">
+              {{ sol.tasa_efectiva|floatformat:3 }} {{ sol.unidad_tasa }}
+              {% if clima_info.aplicar_ajuste_continuo and clima_info.factor_climatico %}
+                <span class="text-[11px] text-secondary font-semibold">(×{{ clima_info.factor_climatico }} IDEAM)</span>
+              {% endif %}
+            </span>
           </div>
           <div class="flex items-center justify-between py-1.5 border-b border-outline-variant/20">
             <span class="text-on-surface-variant">Jornadas equivalentes</span>

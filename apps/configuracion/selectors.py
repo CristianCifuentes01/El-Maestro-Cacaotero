@@ -1,9 +1,11 @@
 """Selectores de lectura de configuración, tarifas, equipos y última observación IDEAM por fecha de medición."""
 from datetime import datetime
+from decimal import Decimal
 from typing import Any, Dict, List, Optional, Tuple
 from django.db.models import F, QuerySet
 from django.utils import timezone
 from apps.acceso.models import Planta
+from motor import EscenarioClimatico, calcular_factor_climatico_continuo
 from .adaptadores.ideam_csv import (
     ETIQUETAS_VARIABLES,
     TZ_COLOMBIA,
@@ -193,6 +195,22 @@ def evaluar_observacion_ideam(
         else None
     )
 
+    factor_climatico: Optional[Decimal] = None
+    variacion_pct: Optional[Decimal] = None
+    if utilizable and escenario_aplicado:
+        factor_climatico = calcular_factor_climatico_continuo(
+            EscenarioClimatico(
+                escenario=escenario_aplicado,
+                fuente=observacion.get_origen_display(),
+                estacion=observacion.estacion,
+                temperatura_c=observacion.temperatura_media_c,
+                humedad_relativa_pct=observacion.humedad_relativa_pct,
+                precipitacion_mm=observacion.precipitacion_mm,
+                aplicar_ajuste_continuo=True,
+            )
+        )
+        variacion_pct = ((factor_climatico - Decimal("1")) * Decimal("100")).quantize(Decimal("0.1"))
+
     return {
         "observacion": observacion,
         "disponible": True,
@@ -206,5 +224,7 @@ def evaluar_observacion_ideam(
         "escenario_aplicado": escenario_aplicado,
         "escenario_aplicado_label": escenario_label,
         "regla_clasificacion": regla_usada,
+        "factor_climatico": factor_climatico,
+        "variacion_pct": variacion_pct,
         "motivo_no_utilizable": motivo_no_utilizable,
     }

@@ -14,6 +14,70 @@ CERO = Decimal("0")
 UNO = Decimal("1")
 HORAS_POR_JORNADA_SOLAR = Decimal("8")
 
+# Condiciones de referencia de Tumaco por escenario para el ajuste continuo IDEAM
+REFERENCIA_CLIMA_TUMACO = {
+    "favorable": {
+        "temperatura_c": Decimal("29.00"),
+        "humedad_relativa_pct": Decimal("78.00"),
+        "precipitacion_mm": Decimal("0.00"),
+    },
+    "lluvioso": {
+        "temperatura_c": Decimal("25.80"),
+        "humedad_relativa_pct": Decimal("92.00"),
+        "precipitacion_mm": Decimal("14.50"),
+    },
+}
+
+COEF_TEMPERATURA_POR_C = Decimal("0.03")      # +3% por °C sobre referencia
+COEF_HUMEDAD_POR_PCT = Decimal("0.015")       # -1,5% por punto porcentual de HR sobre referencia
+COEF_PRECIPITACION_POR_MM = Decimal("0.02")   # -2% por mm de lluvia sobre referencia
+FACTOR_MIN = Decimal("0.5000")
+FACTOR_MAX = Decimal("1.4000")
+
+
+def calcular_factor_climatico_continuo(clima: EscenarioClimatico) -> Decimal:
+    """
+    Calcula el factor multiplicativo continuo (Decimal puro) a partir de las variables observadas
+    del IDEAM (temperatura, humedad relativa y precipitación) respecto a la referencia de Tumaco.
+    Solo se activa cuando clima.aplicar_ajuste_continuo es True; en escenarios predefinidos retorna 1.0000.
+    """
+    if not clima.aplicar_ajuste_continuo:
+        return Decimal("1.0000")
+
+    ref = REFERENCIA_CLIMA_TUMACO.get(clima.escenario, REFERENCIA_CLIMA_TUMACO["favorable"])
+    factor = UNO
+
+    if clima.temperatura_c is not None:
+        f_temp = UNO + COEF_TEMPERATURA_POR_C * (Decimal(str(clima.temperatura_c)) - ref["temperatura_c"])
+        if f_temp < Decimal("0.60"):
+            f_temp = Decimal("0.60")
+        elif f_temp > Decimal("1.30"):
+            f_temp = Decimal("1.30")
+        factor *= f_temp
+
+    if clima.humedad_relativa_pct is not None:
+        f_hr = UNO - COEF_HUMEDAD_POR_PCT * (Decimal(str(clima.humedad_relativa_pct)) - ref["humedad_relativa_pct"])
+        if f_hr < Decimal("0.65"):
+            f_hr = Decimal("0.65")
+        elif f_hr > Decimal("1.30"):
+            f_hr = Decimal("1.30")
+        factor *= f_hr
+
+    if clima.precipitacion_mm is not None:
+        f_prec = UNO - COEF_PRECIPITACION_POR_MM * (Decimal(str(clima.precipitacion_mm)) - ref["precipitacion_mm"])
+        if f_prec < Decimal("0.60"):
+            f_prec = Decimal("0.60")
+        elif f_prec > Decimal("1.25"):
+            f_prec = Decimal("1.25")
+        factor *= f_prec
+
+    if factor < FACTOR_MIN:
+        factor = FACTOR_MIN
+    elif factor > FACTOR_MAX:
+        factor = FACTOR_MAX
+
+    return factor.quantize(Decimal("0.0001"))
+
 
 def _techo_entero(valor: Decimal) -> int:
     if valor <= CERO:
@@ -89,12 +153,27 @@ def simular_secado_sol(
             advertencias=["Estimación no disponible: carga fuera del rango calibrado."],
         )
 
-    # Tasa efectiva según escenario climático
+    # Tasa base según escenario climático + ajuste continuo si proviene de observación IDEAM
     if clima.escenario == "lluvioso":
-        tasa_efectiva = patio.tasa_lluvioso_kg_jornada
+        tasa_base = patio.tasa_lluvioso_kg_jornada
         advertencias.append("Escenario lluvioso aplicado: menor tasa de evaporación solar por jornada.")
     else:
-        tasa_efectiva = patio.tasa_favorable_kg_jornada
+        tasa_base = patio.tasa_favorable_kg_jornada
+
+    factor_continuo = calcular_factor_climatico_continuo(clima)
+    tasa_efectiva = (tasa_base * factor_continuo).quantize(Decimal("0.0001"))
+
+    # Garantizar monotonicidad física: un día lluvioso ajustado nunca supera el 95% de la tasa soleada nominal
+    if clima.escenario == "lluvioso" and patio.tasa_favorable_kg_jornada > CERO:
+        techo_lluvioso = (patio.tasa_favorable_kg_jornada * Decimal("0.95")).quantize(Decimal("0.0001"))
+        if tasa_efectiva > techo_lluvioso:
+            tasa_efectiva = techo_lluvioso
+
+    if clima.aplicar_ajuste_continuo:
+        advertencias.append(
+            f"Ajuste climático continuo IDEAM aplicado: factor ×{factor_continuo} "
+            f"(tasa base {tasa_base} → tasa efectiva {tasa_efectiva} kg de agua/jornada)."
+        )
 
     if tasa_efectiva <= CERO:
         costos_nd = calcular_costos_metodo(

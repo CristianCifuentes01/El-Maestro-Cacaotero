@@ -383,16 +383,16 @@
                   </div>
                   <div>
                     <div class="font-headline-md text-primary font-bold">{{ eval_ideam.escenario_aplicado_label }}</div>
-                    <div class="font-label-code text-[11px] text-on-surface-variant">
-                      Tasa solar aplicada:
-                      <strong>
-                        {% if eval_ideam.escenario_aplicado == 'favorable' %}
-                          {{ patios.first.tasa_sol_favorable_kg_jornada|default:"2,50"|floatformat:2 }}
-                        {% else %}
-                          {{ patios.first.tasa_sol_lluvioso_kg_jornada|default:"1,25"|floatformat:2 }}
-                        {% endif %} kg agua/jornada
-                      </strong>
+                    <div class="font-label-code text-[11px] text-on-surface-variant tabular-nums">
+                      Tasa solar ajustada:
+                      <strong class="text-primary">{{ tasa_ideam_ajustada|floatformat:2 }} kg agua/jornada</strong>
                     </div>
+                    {% if eval_ideam.factor_climatico != None %}
+                    <div class="font-label-code text-[10px] text-secondary font-semibold tabular-nums mt-0.5">
+                      Ajuste continuo IDEAM: Base {{ tasa_ideam_base|floatformat:2 }} × {{ eval_ideam.factor_climatico }}
+                      ({% if eval_ideam.variacion_pct > 0 %}+{% endif %}{{ eval_ideam.variacion_pct }}%)
+                    </div>
+                    {% endif %}
                   </div>
                 </div>
               </div>

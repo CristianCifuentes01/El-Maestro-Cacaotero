@@ -27,6 +27,7 @@ from motor import (
     EntradaBalance,
     EscenarioClimatico,
     TarifasVigentes,
+    calcular_factor_climatico_continuo,
     ejecutar_simulacion_completa,
 )
 from .models import Decision, MetodoSecado, ModoClimaSimulacion, ResultadoSimulacion, Simulacion
@@ -177,6 +178,7 @@ def ejecutar_simulacion(
         consumo_combustible_por_h=equipo_secador.consumo_combustible_h,
         unidad_combustible=equipo_secador.unidad_combustible,
     )
+    aplicar_ajuste_continuo = modo_clima == ModoClimaSimulacion.IDEAM
     cfg_clima = EscenarioClimatico(
         escenario=escenario_aplicado,
         fuente=clima.get_origen_display(),
@@ -184,7 +186,9 @@ def ejecutar_simulacion(
         temperatura_c=clima.temperatura_media_c,
         humedad_relativa_pct=clima.humedad_relativa_pct,
         precipitacion_mm=clima.precipitacion_mm,
+        aplicar_ajuste_continuo=aplicar_ajuste_continuo,
     )
+    factor_climatico_continuo = calcular_factor_climatico_continuo(cfg_clima)
     cfg_tarifas = TarifasVigentes(
         tarifa_electrica_cop_kwh=tarifa.tarifa_electrica_cop_kwh,
         costo_laboral_cop_h=tarifa.costo_laboral_cop_h,
@@ -228,6 +232,8 @@ def ejecutar_simulacion(
         "clima_temperatura_c": str(clima.temperatura_media_c) if clima.temperatura_media_c is not None else None,
         "clima_humedad_relativa_pct": str(clima.humedad_relativa_pct) if clima.humedad_relativa_pct is not None else None,
         "clima_precipitacion_mm": str(clima.precipitacion_mm) if clima.precipitacion_mm is not None else None,
+        "aplicar_ajuste_continuo": aplicar_ajuste_continuo,
+        "factor_climatico_continuo": str(factor_climatico_continuo),
         # Equipos congelados
         "patio_codigo": equipo_patio.codigo,
         "patio_version": equipo_patio.version,

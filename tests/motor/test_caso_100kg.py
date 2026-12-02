@@ -193,3 +193,72 @@ def test_validacion_incompatible_objetivo_mayor_a_umbral():
                 humedad_objetivo_pct=Decimal("7.5"),
             )
         )
+
+
+def test_ajuste_continuo_ideam_varia_tasa_y_duracion_respecto_a_predefinido():
+    """
+    El ajuste continuo IDEAM (aplicar_ajuste_continuo=True) modifica la tasa solar según
+    temperatura, humedad relativa y precipitación observadas, produciendo resultados distintos
+    al escenario predefinido hipotético.
+    """
+    patio, secador, tarifas = _equipos_y_tarifas_base()
+    entrada = EntradaBalance(
+        masa_inicial_kg=Decimal("100"),
+        humedad_inicial_pct=Decimal("12"),
+        umbral_recepcion_pct=Decimal("8"),
+        humedad_objetivo_pct=Decimal("7.5"),
+    )
+
+    # Predefinido Soleado (sin ajuste continuo) -> 2,50 kg/jornada -> 1,946 jornadas -> 2 días -> $20.000
+    res_pred = ejecutar_simulacion_completa(
+        entrada_balance=entrada,
+        patio=patio,
+        secador=secador,
+        clima=EscenarioClimatico(
+            escenario="favorable",
+            fuente="Escenario hipotético",
+            estacion="",
+            aplicar_ajuste_continuo=False,
+        ),
+        tarifas=tarifas,
+    )
+
+    # IDEAM Tumaco 28,40 °C / 82,00 % HR / 0,00 mm -> factor < 1 -> tasa < 2,50 -> > 2 jornadas -> 3 días -> $30.000
+    res_ideam_humedo = ejecutar_simulacion_completa(
+        entrada_balance=entrada,
+        patio=patio,
+        secador=secador,
+        clima=EscenarioClimatico(
+            escenario="favorable",
+            fuente="Observación IDEAM (CSV)",
+            estacion="Tumaco",
+            temperatura_c=Decimal("28.40"),
+            humedad_relativa_pct=Decimal("82.00"),
+            precipitacion_mm=Decimal("0.00"),
+            aplicar_ajuste_continuo=True,
+        ),
+        tarifas=tarifas,
+    )
+
+    # IDEAM muy soleado y seco 31,00 °C / 70,00 % HR / 0,00 mm -> factor > 1 -> tasa > 2,50 -> menos jornadas
+    res_ideam_caluroso = ejecutar_simulacion_completa(
+        entrada_balance=entrada,
+        patio=patio,
+        secador=secador,
+        clima=EscenarioClimatico(
+            escenario="favorable",
+            fuente="Observación IDEAM (CSV)",
+            estacion="Tumaco",
+            temperatura_c=Decimal("31.00"),
+            humedad_relativa_pct=Decimal("70.00"),
+            precipitacion_mm=Decimal("0.00"),
+            aplicar_ajuste_continuo=True,
+        ),
+        tarifas=tarifas,
+    )
+
+    assert res_ideam_humedo.sol.tasa_efectiva < res_pred.sol.tasa_efectiva < res_ideam_caluroso.sol.tasa_efectiva
+    assert res_ideam_humedo.sol.jornadas_equivalentes > res_pred.sol.jornadas_equivalentes > res_ideam_caluroso.sol.jornadas_equivalentes
+    assert res_pred.sol.dias_calendario == 2
+    assert res_ideam_humedo.sol.dias_calendario == 3
+    assert res_ideam_humedo.sol.costos.costo_total_cop == Decimal("30000.00")

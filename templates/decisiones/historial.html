@@ -292,6 +292,9 @@
               {% if clima_info.regla_clasificacion %}
               <div class="text-on-surface-variant font-body-sm text-[11px]">{{ clima_info.regla_clasificacion }}</div>
               {% endif %}
+              {% if clima_info.aplicar_ajuste_continuo and clima_info.factor_climatico %}
+              <div class="text-secondary font-semibold text-[11px] tabular-nums">Ajuste continuo IDEAM: factor ×{{ clima_info.factor_climatico }}</div>
+              {% endif %}
             {% else %}
               <div class="text-on-surface-variant">
                 Supuestos del escenario hipotético:

@@ -186,6 +186,9 @@ class Simulacion(models.Model):
         if prec is not None:
             variables.append({"nombre": "Precipitación acumulada", "valor": prec, "unidad": "mm"})
 
+        factor_str = snap.get("factor_climatico_continuo")
+        aplicar_continuo = bool(snap.get("aplicar_ajuste_continuo", False))
+
         return {
             "modo_clima": modo,
             "modo_clima_label": "Última observación del IDEAM" if es_ideam else "Escenario hipotético",
@@ -202,6 +205,8 @@ class Simulacion(models.Model):
             "regla_clasificacion": regla,
             "archivo_origen": archivo,
             "observacion_id": snap.get("observacion_ideam_id") or self.observacion_ideam_id,
+            "aplicar_ajuste_continuo": aplicar_continuo,
+            "factor_climatico": factor_str,
         }
 
     def __str__(self) -> str:

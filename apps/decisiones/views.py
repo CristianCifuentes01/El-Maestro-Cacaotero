@@ -124,6 +124,20 @@ def simular_view(request: HttpRequest, fraccion_id: int) -> HttpResponse:
         )
 
     eval_ideam = evaluar_observacion_ideam(observacion_revisada)
+    patio_preview = patios.first()
+    tasa_ideam_ajustada = None
+    tasa_ideam_base = None
+    if patio_preview and eval_ideam.get("utilizable") and eval_ideam.get("factor_climatico") is not None:
+        tasa_ideam_base = (
+            patio_preview.tasa_sol_lluvioso_kg_jornada
+            if eval_ideam["escenario_aplicado"] == "lluvioso"
+            else patio_preview.tasa_sol_favorable_kg_jornada
+        )
+        tasa_ideam_ajustada = (tasa_ideam_base * eval_ideam["factor_climatico"]).quantize(Decimal("0.0001"))
+        if eval_ideam["escenario_aplicado"] == "lluvioso" and patio_preview.tasa_sol_favorable_kg_jornada > Decimal("0"):
+            techo = (patio_preview.tasa_sol_favorable_kg_jornada * Decimal("0.95")).quantize(Decimal("0.0001"))
+            if tasa_ideam_ajustada > techo:
+                tasa_ideam_ajustada = techo
 
     return render(
         request,
@@ -136,6 +150,8 @@ def simular_view(request: HttpRequest, fraccion_id: int) -> HttpResponse:
             "tarifa": tarifa,
             "parametros": parametros,
             "eval_ideam": eval_ideam,
+            "tasa_ideam_base": tasa_ideam_base,
+            "tasa_ideam_ajustada": tasa_ideam_ajustada,
             "paso_activo": 3,
         },
     )
@@ -363,6 +379,10 @@ def _reproducir_trazabilidad_motor(decision) -> Optional[dict]:
                 escenario=snap["clima_escenario"],
                 fuente=snap.get("clima_origen", "IDEAM_CSV"),
                 estacion=snap["clima_estacion"],
+                temperatura_c=Decimal(snap["clima_temperatura_c"]) if snap.get("clima_temperatura_c") is not None else None,
+                humedad_relativa_pct=Decimal(snap["clima_humedad_relativa_pct"]) if snap.get("clima_humedad_relativa_pct") is not None else None,
+                precipitacion_mm=Decimal(snap["clima_precipitacion_mm"]) if snap.get("clima_precipitacion_mm") is not None else None,
+                aplicar_ajuste_continuo=bool(snap.get("aplicar_ajuste_continuo", False)),
             ),
             tarifas=TarifasVigentes(
                 tarifa_electrica_cop_kwh=Decimal(snap["tarifa_electrica_cop_kwh"]) if snap.get("tarifa_electrica_cop_kwh") is not None else None,

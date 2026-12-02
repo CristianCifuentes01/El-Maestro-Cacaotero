@@ -65,6 +65,7 @@ class EscenarioClimatico:
     temperatura_c: Optional[Decimal] = None
     humedad_relativa_pct: Optional[Decimal] = None
     precipitacion_mm: Optional[Decimal] = None
+    aplicar_ajuste_continuo: bool = False
     jornadas_disponibles: Optional[List[str]] = None  # Lista opcional de estados por día ('favorable', 'lluvioso', 'sin_exposicion')
 
 
